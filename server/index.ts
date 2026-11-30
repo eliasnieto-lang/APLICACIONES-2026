@@ -20,6 +20,8 @@ import { ACADEMIC_CONTEST_LABEL, isAcademicContest } from '../shared/contests.js
 import { hasActiveGrades } from '../shared/academic-policy.js';
 import { buildPerformanceWorkbook, PERFORMANCE_CONTENT_TYPE, PERFORMANCE_FILENAME, readPerformanceWorkbook } from '../shared/performance-workbook.js';
 import { applyPerformanceImport, performancePreview, planPerformanceImport } from '../shared/performance-import.js';
+import { applyContestImport, previewContests } from '../shared/contest-import.js';
+import { readContestWorkbook } from '../shared/contest-workbook.js';
 import { Store, CapacityError } from './store.js';
 import { extractPdf } from './pdf.js';
 import { buildWorkbook } from './export.js';
@@ -293,6 +295,26 @@ export function createApp(options: {dataDir?: string} = {}) {
     const workbook = buildPerformanceWorkbook(store.read(dataset(req)));
     const bytes = await workbook.xlsx.writeBuffer();
     res.attachment(PERFORMANCE_FILENAME).type(PERFORMANCE_CONTENT_TYPE).send(Buffer.from(bytes));
+  });
+  const contestUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 20 * 1024 * 1024, files: 1, fields: 2, fieldSize: 3_000_000 } });
+  app.post('/api/contests/import', contestUpload.single('file'), async (req, res) => {
+    const ds = dataset(req);
+    const file = req.file;
+    if (!file || !/\.xlsx$/i.test(file.originalname)) throw new HttpError(400, 'Selecciona el Excel consolidado de concursos.');
+    const sources = await readContestWorkbook(new Uint8Array(file.buffer).buffer).catch(error => { throw new HttpError(400, error.message); });
+    const state = store.read(ds);
+    unlocked(state);
+    const token = createHash('sha256').update(file.buffer).update(JSON.stringify(state)).digest('hex');
+    if (req.body.token === undefined) {
+      res.json(previewContests(state, sources, token));
+      return;
+    }
+    if (req.body.token !== token) throw new HttpError(409, 'Los datos o el archivo cambiaron. Vuelve a revisar las coincidencias.');
+    let result;
+    try { result = applyContestImport(state, sources, req.body.selections); }
+    catch (error) { throw new HttpError(400, (error as Error).message); }
+    if (result.added || result.completed) store.save(ds, state);
+    res.json(result);
   });
   app.post('/api/performance/import', upload.single('file'), async (req, res) => {
     const ds = dataset(req);

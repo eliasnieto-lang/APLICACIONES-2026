@@ -1,8 +1,8 @@
-import type { CellValue } from 'exceljs';
 import { calculateStudent } from './calculations.js';
 import { ATTENDANCE_SHEET, DISCIPLINE_SHEET, DISCIPLINE_STATUSES, type PerformanceRow, type PerformanceWorkbookRows } from './performance-workbook.js';
 import { isReportApproved, normalizeCohort } from './policy.js';
 import { attendanceCountErrors, incidentRequiredFields } from './record-validation.js';
+import { cellText, excelDate } from './workbook-cells.js';
 import type { AppState, Attendance, Incident, Settings, Student } from './types.js';
 
 type IncidentDraft = Omit<Incident, 'id'> & { id?: string };
@@ -25,15 +25,6 @@ const comparable = (value: string) => value.normalize('NFD').replace(/\p{M}/gu, 
 const referenceNumber = (value: string) => /^[1-9]\d*$/.test(value) && Number.isSafeInteger(Number(value));
 const incidentKey = ({ typeId, date, description }: Pick<Incident, 'typeId' | 'date' | 'description'>) => JSON.stringify([typeId, date, description.trim().normalize('NFC')]);
 
-function cellText(value: CellValue): string {
-  if (value === null || value === undefined) return '';
-  if (typeof value === 'string' || typeof value === 'number') return String(value).trim();
-  if (value instanceof Date && Number.isFinite(value.getTime())) return value.toISOString().slice(0, 10);
-  if (typeof value === 'object' && 'richText' in value) return value.richText.map(part => part.text).join('').trim();
-  if (typeof value === 'object' && 'hyperlink' in value) return value.text.trim();
-  throw new Error('Usa valores escritos en las celdas. Revisa las fórmulas o valores inválidos de esta fila.');
-}
-
 function parsedRows(name: string, rows: PerformanceRow[], errors: string[]) {
   return rows.flatMap(({ number, values }) => {
     try { return [{ number, values: values.map(cellText) }]; }
@@ -50,11 +41,6 @@ function verifiedValue(value: string): boolean | undefined {
   if (text === 'si') return true;
   if (text === 'no') return false;
   throw new Error('Selecciona Sí o No en la columna de verificación.');
-}
-
-function excelDate(value: string) {
-  const parts = /^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/.exec(value);
-  return parts ? `${parts[3]}-${parts[2].padStart(2, '0')}-${parts[1].padStart(2, '0')}` : value;
 }
 
 function readIncident(fields: string[], settings: Settings, location: string): WorkbookIncident {

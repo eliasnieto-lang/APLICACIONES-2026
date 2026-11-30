@@ -27,6 +27,12 @@ Pulsa **Cargar Excel**, revisa las fichas que se actualizarán y selecciona **Ap
 
 También puedes cargar planillas anteriores con las hojas **DESEMPEÑO** e **INCIDENCIAS**.
 
+## Logros de concursos en Excel
+
+En **Concursos en Excel**, carga el archivo consolidado con las hojas **LOGROS** y **CONCURSOS**. La aplicación propone alumnos con libreta confirmada al comparar los apellidos, los nombres y el aula disponible. Las filas con un solo nombre o apellido, datos de nivel contradictorios o coincidencias múltiples permiten elegir el expediente antes de guardar.
+
+Pulsa **Guardar logros seleccionados** para incorporarlos en **Compromiso**. La hoja **CONCURSOS** permite completar la fecha y el alcance una vez por concurso. Si vuelves a cargar el archivo, se conservan los registros guardados y se completan los campos de fecha o alcance que sigan vacíos. La confirmación del concurso se hace en la ficha del alumno.
+
 ## Publicación
 
 La fuente de la aplicación está en `main`. El HTML compilado y verificado se publica en una rama independiente llamada **gh-pages**, con `index.html` y `.nojekyll` en su raíz. No requiere instalar programas en el equipo del operador ni contratar un servidor de base de datos.

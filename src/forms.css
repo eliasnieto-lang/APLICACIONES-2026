@@ -34,3 +34,7 @@
 .performance-preview table { width: 100%; }
 .performance-preview thead { position: sticky; top: 0; background: #f8f4f7; }
 .performance-errors li + li { margin-top: 6px; }
+.contest-preview { max-height: 520px; margin-top: 16px; }
+.contest-preview td { min-width: 175px; vertical-align: top; }
+.contest-preview small { display: block; margin-top: 5px; color: #625967; }
+.contest-preview select { width: 100%; }

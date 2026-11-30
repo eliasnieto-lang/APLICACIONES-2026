@@ -1,6 +1,8 @@
 import ExcelJS from 'exceljs';
 import { buildPerformanceWorkbook, PERFORMANCE_CONTENT_TYPE, PERFORMANCE_FILENAME, PERFORMANCE_MAX_BYTES, readPerformanceWorkbook } from '../../shared/performance-workbook.js';
 import { applyPerformanceImport, performancePreview, planPerformanceImport } from '../../shared/performance-import.js';
+import { applyContestImport, previewContests } from '../../shared/contest-import.js';
+import { readContestWorkbook } from '../../shared/contest-workbook.js';
 import { parse as parseCsv } from 'csv-parse/browser/esm/sync';
 import { ZodError } from 'zod';
 import type { AppState, Dataset, HistoryEntry, PdfRecord, Settings, Student } from '../../shared/types';
@@ -233,6 +235,23 @@ async function install(): Promise<void> {
     if (method === 'GET' && path === '/api/records/template') return attachment(TEMPLATE, 'text/csv;charset=utf-8', 'plantilla_asistencia.csv');
     const state = await readState(db, dataset), expected = JSON.stringify(state);
     if (method === 'GET' && path === '/api/state') return json(state);
+    if (method === 'POST' && path === '/api/contests/import') {
+      unlocked(state);
+      const form = await bodyForm(input, init);
+      const file = form.get('file');
+      if (!(file instanceof File) || !/\.xlsx$/i.test(file.name)) throw new HttpError(400, 'Selecciona el Excel consolidado de concursos.');
+      if (file.size > PERFORMANCE_MAX_BYTES) throw new HttpError(413, 'El archivo de Excel no puede superar 20 MB.');
+      const sources = await readContestWorkbook(await file.arrayBuffer()).catch(error => { throw new HttpError(400, error.message); });
+      const token = await sha256(new Blob([file, expected]));
+      const approvedToken = form.get('token');
+      if (approvedToken === null) return json(previewContests(state, sources, token));
+      if (approvedToken !== token) throw new HttpError(409, 'Los datos o el archivo cambiaron. Vuelve a revisar las coincidencias.');
+      let result;
+      try { result = applyContestImport(state, sources, form.get('selections')); }
+      catch (error) { throw new HttpError(400, (error as Error).message); }
+      if (result.added || result.completed) await save(dataset, state, expected);
+      return json(result);
+    }
     if (method === 'GET' && path === '/api/performance/template') {
       const bytes = await buildPerformanceWorkbook(state).xlsx.writeBuffer();
       return attachment(new Blob([bytes]), PERFORMANCE_CONTENT_TYPE, PERFORMANCE_FILENAME);
