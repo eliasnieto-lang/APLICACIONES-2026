@@ -543,42 +543,56 @@ test('Una incidencia con categoría desconocida, fecha imposible o descripción 
     assert.equal(result.eligible, false);
   }
 });
-test('Justificados y no exigibles se excluyen sin asignar0/100 a un componente N/A', () => {
+test('La regla de No aplica del compromiso familiar requiere aprobación y conserva los puntos de PI', () => {
   const settings = approved();
   const student = complete(settings);
-  student.institutional = [
-    { ...records('Actividad', 1, 1)[0], status: 'justified', justification: 'Eximido por acta' },
-    { ...records('Actividad', 1, 1)[0], id: 'otra', required: false, justification: 'No exigible según acta de cohorte' },
+  student.family = [
+    { ...records('Familia', 1, 1)[0], status: 'justified', justification: 'Eximido por acta' },
+    { ...records('Familia', 1, 1)[0], id: 'otra', required: false, justification: 'No exigible según acta de cohorte' },
   ];
   let result = calculateStudent(student, settings);
-  assert.equal(result.participation, null);
-  assert.equal(result.participationNA, true);
+  assert.equal(result.participation, 80);
+  assert.equal(result.familyNA, true);
   assert.equal(result.c, null);
   settings.naPolicy = 'other_component';
   result = calculateStudent(student, settings);
   assert.equal(result.c, null);
   settings.naPolicyApproved = true;
   result = calculateStudent(student, settings);
-  assert.equal(result.c, 90);
+  assert.equal(result.c, 80);
   assert.equal(result.eligible, true);
-  student.family = [{ ...student.institutional[0], id: 'familia' }];
+  student.institutional = [];
+  student.noContestParticipation = true;
   result = calculateStudent(student, settings);
-  assert.equal(result.c, null);
-  assert.equal(result.eligible, false);
+  assert.equal(result.c, 0);
+  assert.equal(result.eligible, true);
 });
-test('Sin registros no significa No aplica; una fila No aplica necesita sus datos mínimos y validación', () => {
+test('La ausencia histórica aporta PI cero y requiere validar el registro', () => {
   const settings = approved(); settings.naPolicy = 'other_component'; settings.naPolicyApproved = true;
   const student = complete(settings); student.institutional = [];
   assert.equal(calculateStudent(student, settings).c, null);
   assert.equal(calculateStudent(student, settings).participationNA, false);
   student.institutional = [{ ...records('Acta de no aplicabilidad', 1, 1)[0], status: 'na', justification: '' }];
-  assert.equal(calculateStudent(student, settings).c, 90);
+  assert.equal(calculateStudent(student, settings).participation, 0);
+  assert.equal(calculateStudent(student, settings).c, 27);
   assert.equal(calculateStudent(student, settings).eligible, true);
   student.institutional[0].validated = false;
   const result = calculateStudent(student, settings);
-  assert.equal(result.c, 90);
+  assert.equal(result.c, 27);
   assert.ok(result.pc < 100);
   assert.equal(result.eligible, false);
+});
+test('La participación histórica voluntaria requiere clasificar el concurso para asignarle puntaje', () => {
+  const settings = approved();
+  settings.naPolicy = 'other_component';
+  settings.naPolicyApproved = true;
+  const student = complete(settings);
+  student.institutional = [{ ...records('Actividad', 1, 1)[0], required: false }];
+  const result = calculateStudent(student, settings);
+  assert.equal(result.participation, null);
+  assert.equal(result.c, null);
+  assert.equal(result.eligible, false);
+  assert.ok(result.pending.some(message => message.includes('participaciones históricas cumplidas')));
 });
 test('Ranking descendente agrupado por cohorte, empates compartidos a dos decimales', () => {
   const settings = approved();

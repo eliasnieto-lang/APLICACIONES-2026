@@ -29,3 +29,8 @@ export function contestRequiredFields(record: Pick<Commitment, 'eventType' | 'sc
 export function contestPoints(record: Pick<Commitment, 'scope'>): number | null {
   return CONTEST_SCOPE_OPTIONS.find(option => option.value === record.scope)?.points ?? null;
 }
+
+export function contestParticipationPoints(record: Pick<Commitment, 'status' | 'scope'>): number | null {
+  const absent = record.status === 'missed' || record.status === 'justified' || record.status === 'na';
+  return absent ? 0 : contestPoints(record);
+}

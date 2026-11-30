@@ -118,19 +118,44 @@ test('Incumplimientos explícitos puntúan cero y no ganan por tener mayor alcan
   assert.equal(result.eligible, true);
 });
 
-test('Los estados explícitos justificado y No aplica conservan la regla común aprobada', () => {
+test('El ranking distingue la ausencia confirmada de la participación con el mismo compromiso familiar', () => {
+  const config = settings();
+  config.naPolicy = 'other_component';
+  config.naPolicyApproved = true;
+  const local = complete(config);
+  const regional = complete(config);
+  regional.institutional[0].scope = 'regional';
+  const national = complete(config);
+  national.institutional[0].scope = 'national';
+  const withoutContests = complete(config);
+  withoutContests.institutional = [];
+  withoutContests.noContestParticipation = true;
+  const absent = complete(config);
+  absent.institutional = [
+    contest({ status: 'justified' }),
+    contest({ id: 'no-aplica', scope: 'national', status: 'na' }),
+  ];
+  const ranked = rankStudents([absent, regional, withoutContests, local, national], config);
+  assert.deepEqual(ranked.map(({ result, position }) => [result.participation, Math.round(result.c!), position]), [
+    [100, 100, 1], [70, 79, 2], [40, 58, 3], [0, 30, 4], [0, 30, 4],
+  ]);
+  assert.equal(calculateStudent(absent, config).participationNA, false);
+});
+
+test('Un concurso sin completar conserva el puntaje provisional de otro concurso registrado', () => {
   const config = settings();
   const student = complete(config);
-  student.institutional = [contest({ status: 'justified' }), contest({ id: 'no-aplica', scope: 'national', status: 'na' })];
-  let result = calculateStudent(student, config);
-  assert.equal(result.participation, null);
-  assert.equal(result.participationNA, true);
+  student.institutional = [
+    contest({ scope: 'regional' }),
+    contest({ id: 'incompleto', scope: 'national', date: '', validated: false }),
+    contest({ id: 'sin-participacion', scope: 'national', status: 'na' }),
+  ];
+  const result = calculateStudent(student, config);
+  assert.equal(result.participation, 70);
   assert.equal(result.c, null);
   assert.equal(result.eligible, false);
-  config.naPolicy = 'other_component'; config.naPolicyApproved = true;
-  result = calculateStudent(student, config);
-  assert.equal(result.c, 100);
-  assert.equal(result.eligible, true);
+  student.institutional[1].date = '2027-06-12';
+  assert.equal(calculateStudent(student, config).participation, 100);
 });
 
 test('Un compromiso familiar conserva sus campos mínimos con evidencia y justificación opcionales', () => {

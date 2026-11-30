@@ -10,7 +10,9 @@ Los expedientes y PDF cargados antes de esta corrección no se borran ni se camb
 
 Cuando no hay concursos registrados, el botón **No participó en concursos** guarda una confirmación explícita del operador. No crea un concurso ficticio y no exige tipo, fecha ni ubicación. La vista muestra **No participó en concursos · PI: 0 puntos**, con **Deshacer confirmación**.
 
-La confirmación equivale a participación institucional revisada, con **PI=0**, y no a “No aplica”. Por tanto, si Compromiso está incluida, el puntaje C todavía requiere los compromisos familiares y su validación final. Con CF100 y la ponderación interna vigente, C es30. Si Compromiso está excluida para ese estudiante, esta información se conserva sin intervenir en el total.
+La ausencia confirmada vale **PI = 0**. Un concurso con datos completos aporta **40 puntos si es local, 70 si es regional y 100 si es nacional**. Los registros en estado «No cumplió», «Justificado» o «No aplica» aportan 0 puntos. El mejor puntaje disponible en PI es provisional hasta completar y revisar los registros. La regla institucional de «No aplica» se aplica al compromiso familiar.
+
+Con la ponderación 70/30 y un compromiso familiar de 100, el puntaje C es 30 sin participación y 58 con un concurso local. Con Compromiso incluido en la ficha, el ranking exige revisar los registros y validar finalmente el ámbito.
 
 Deshacer devuelve la participación vacía a pendiente. Agregar un concurso retira la confirmación y recupera los requisitos normales de tipo, fecha y puesto. Ambas acciones invalidan la revisión final de C hasta confirmarla de nuevo. No se permite guardar simultáneamente la confirmación de ausencia y eventos registrados; no se eliminan concursos existentes automáticamente.
 

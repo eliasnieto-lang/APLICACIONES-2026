@@ -428,9 +428,16 @@ function makeMixedPdf(settings, headerImage, imageWidth, imageHeight) {
     assert.equal((await student(pupils[0].code)).noContestParticipation, false);
     assert.match(await metric('Participación institucional · PI').innerText(), /Pendiente/);
     await institutional.getByRole('button', { name: 'No participó en concursos', exact: true }).click(); await saved();
-    for (const [index, scope, points] of [[0, 'local', 40], [1, 'regional', 70], [2, 'national', 100]]) {
+    const contestExamples = [[0, 'local', 40], [1, 'regional', 70], [2, 'national', 100]];
+    for (const [index, scope, points] of contestExamples) {
       await institutional.getByRole('button', { name: 'Agregar concurso', exact: true }).click();
       if (index === 0) { await saved(); assert.equal((await student(pupils[0].code)).noContestParticipation, false, 'Agregar un concurso retira la confirmación incompatible sin borrar historial.'); }
+      if (index > 0) {
+        const participation = await metric('Participación institucional · PI').innerText();
+        const previousPoints = contestExamples[index - 1][2];
+        assert.match(participation, new RegExp(`${previousPoints}[.,]00`), 'Un concurso incompleto conserva el puntaje del concurso anterior.');
+        assert.match(participation, /Puntaje provisional/);
+      }
       const record = institutional.locator('.commitment-card').nth(index);
       const type = record.getByLabel('Tipo de evento · requerido');
       const date = record.getByLabel('Fecha · requerida', { exact: true });

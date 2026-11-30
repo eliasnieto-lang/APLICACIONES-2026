@@ -1,6 +1,6 @@
 import type { CohortRecord, Commitment, DimensionWeights, Settings, Student } from './types';
 import { ACTIVE_BIMESTERS, cohortKey, isReportApproved, normalizeCohort } from './policy';
-import { ACADEMIC_CONTEST_LABEL, contestPoints, contestRequiredFields, isAcademicContest } from './contests';
+import { ACADEMIC_CONTEST_LABEL, contestParticipationPoints, contestRequiredFields, isAcademicContest } from './contests';
 import { activeAreas, hasActiveGrades, omittedCompetencyIndexes } from './academic-policy';
 import { commitmentRequiredFields, incidentRequiredFields, isValidRecordDate } from './record-validation';
 import { DEFAULT_DIMENSION_WEIGHTS, getBimesterWeights, getDimensionWeights, getEffectiveDimensionWeights, isCommitmentEnabled } from './evaluation-policy';
@@ -108,27 +108,44 @@ function commitmentResult(records: Commitment[], label: string, pending: string[
 }
 
 function institutionalResult(records: Commitment[], pending: string[], templates: CohortRecord[], noContestParticipation = false) {
+  const unresolved = { value: null, na: false, complete: false, validated: 0, expected: 1 };
   if (noContestParticipation) {
     if (records.length) {
       pending.push('Participación institucional: revise la confirmación de no participación; existen registros de participación institucional.');
-      return { value: null, na: false, complete: false, validated: 0, expected: 1 };
+      return unresolved;
     }
     return { value: 0, na: false, complete: true, validated: 1, expected: 1 };
   }
+  if (!records.length) {
+    pending.push('Registrar un concurso de participación institucional o confirmar que el estudiante no participó.');
+    return unresolved;
+  }
   const contests = records.filter(isAcademicContest);
-  if (!contests.length) return commitmentResult(records, 'Participación institucional', pending, templates);
+  if (!contests.length) {
+    const legacy = commitmentResult(records, 'Participación institucional', pending, templates);
+    if (!legacy.na && legacy.value !== 0) return legacy;
+    if (records.some(record => record.status === 'fulfilled')) {
+      pending.push('Clasificar como concursos académicos las participaciones históricas cumplidas para asignarles puntaje.');
+      return { ...legacy, value: null, na: false, complete: false };
+    }
+    return { ...legacy, value: 0, na: false };
+  }
 
   const historical = records.filter(record => !isAcademicContest(record));
   let complete = true;
   let validated = 0;
+  let bestParticipation = 0;
   for (const record of contests) {
     const missing = contestRequiredFields(record);
     const label = record.name.trim() || ACADEMIC_CONTEST_LABEL;
     if (missing.length) {
       complete = false;
       pending.push(`Participación institucional: completar ${label} (${missing.join('; ')}).`);
-    } else if (!record.validated) pending.push(`Participación institucional: validar ${label}.`);
-    if (!missing.length && record.validated) validated++;
+      continue;
+    }
+    if (record.validated) validated++;
+    else pending.push(`Participación institucional: validar ${label}.`);
+    bestParticipation = Math.max(bestParticipation, contestParticipationPoints(record) ?? 0);
   }
   if (historical.length) {
     const legacy = commitmentResult(historical, 'Participación institucional', pending, templates.filter(template => historical.some(record => record.catalogId === template.id)));
@@ -136,12 +153,8 @@ function institutionalResult(records: Commitment[], pending: string[], templates
     return { value: null, na: false, complete: false, validated: validated + legacy.validated, expected: contests.length + legacy.expected };
   }
 
-  // Explicit missed entries score zero; justified and N/A entries keep the common N/A policy.
-  // Other optional status values do not add a fourth required field to a contest.
-  const counted = contests.filter(record => !['justified', 'na'].includes(record.status));
-  const na = complete && counted.length === 0;
-  const value = complete && !na ? Math.max(...counted.map(record => record.status === 'missed' ? 0 : contestPoints(record)!)) : null;
-  return { value, na, complete, validated, expected: contests.length };
+  const value = complete || bestParticipation > 0 ? bestParticipation : null;
+  return { value, na: false, complete, validated, expected: contests.length };
 }
 
 export function calculateStudent(student: Student, settings: Settings): StudentResult {
@@ -275,10 +288,10 @@ export function calculateStudent(student: Student, settings: Settings): StudentR
   const excludedCommitment = { value: null, na: false, complete: false, validated: 0, expected: 0 };
   const pi = commitmentExcluded ? excludedCommitment : institutionalResult(student.institutional, pending, cohortRecords.filter(record => record.kind === 'institutional' && student.institutional.some(input => input.catalogId === record.id)), student.noContestParticipation === true);
   const cf = commitmentExcluded ? excludedCommitment : commitmentResult(student.family, 'Compromiso familiar', pending, cohortRecords.filter(record => record.kind === 'family' && student.family.some(input => input.catalogId === record.id)));
-  let c: number | null = pi.value !== null && cf.value !== null ? settings.commitmentWeights.participation * pi.value + settings.commitmentWeights.family * cf.value : null;
-  if ((pi.na || cf.na) && pi.complete && cf.complete) {
-    if (settings.naPolicy === 'other_component' && settings.naPolicyApproved && !(pi.na && cf.na)) c = pi.na ? cf.value : pi.value;
-    else pending.push(pi.na && cf.na ? 'Ambos componentes de Compromiso son No aplica: se requiere resolución institucional; no hay puntaje C.' : 'Resolver y aprobar regla común de No aplica antes de calcular C.');
+  let c: number | null = pi.complete && pi.value !== null && cf.value !== null ? settings.commitmentWeights.participation * pi.value + settings.commitmentWeights.family * cf.value : null;
+  if (cf.na && pi.complete) {
+    if (settings.naPolicy === 'other_component' && settings.naPolicyApproved) c = pi.value;
+    else pending.push('Resolver y aprobar la regla de No aplica de Compromiso familiar antes de calcular C.');
   }
   const commitmentComplete = !commitmentExcluded && pi.complete && cf.complete && c !== null;
   const pa = percent(validatedGrades, expectedGrades);
