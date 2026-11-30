@@ -19,6 +19,12 @@ Los datos pertenecen al navegador y al origen del sitio. Abrir la web en otro eq
 
 Usa **Descargar copia de seguridad** para conservar el estado y los originales PDF en JSON. **Restaurar copia de seguridad** permite trasladarlos a otro navegador o recuperar un respaldo. Los datos ficticios de demostración permanecen separados de los registros reales.
 
+## Asistencia y disciplina en Excel
+
+En **Desempeño en Excel**, descarga la plantilla con los alumnos cuyas libretas están confirmadas. Completa la hoja **DESEMPEÑO** con los conteos de asistencia y la revisión de disciplina. Si hay incidencias, registra cada caso en **INCIDENCIAS** con el mismo N.° que identifica al alumno en el archivo.
+
+Pulsa **Cargar Excel**, revisa las fichas que se actualizarán y selecciona **Aplicar cambios**. Las celdas vacías conservan los datos de la ficha. Los registros de incidencias se añaden o actualizan si coinciden en categoría, fecha y descripción. Revisa el resultado y valida Desempeño en la ficha. El archivo se procesa en el navegador.
+
 ## Publicación
 
 La fuente de la aplicación está en `main`. El HTML compilado y verificado se publica en una rama independiente llamada **gh-pages**, con `index.html` y `.nojekyll` en su raíz. No requiere instalar programas en el equipo del operador ni contratar un servidor de base de datos.

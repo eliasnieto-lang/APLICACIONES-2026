@@ -1,4 +1,6 @@
 import ExcelJS from 'exceljs';
+import { buildPerformanceWorkbook, PERFORMANCE_CONTENT_TYPE, PERFORMANCE_FILENAME, PERFORMANCE_MAX_BYTES, readPerformanceWorkbook } from '../../shared/performance-workbook.js';
+import { applyPerformanceImport, performancePreview, planPerformanceImport } from '../../shared/performance-import.js';
 import { parse as parseCsv } from 'csv-parse/browser/esm/sync';
 import { ZodError } from 'zod';
 import type { AppState, Dataset, HistoryEntry, PdfRecord, Settings, Student } from '../../shared/types';
@@ -231,6 +233,29 @@ async function install(): Promise<void> {
     if (method === 'GET' && path === '/api/records/template') return attachment(TEMPLATE, 'text/csv;charset=utf-8', 'plantilla_asistencia.csv');
     const state = await readState(db, dataset), expected = JSON.stringify(state);
     if (method === 'GET' && path === '/api/state') return json(state);
+    if (method === 'GET' && path === '/api/performance/template') {
+      const bytes = await buildPerformanceWorkbook(state).xlsx.writeBuffer();
+      return attachment(new Blob([bytes]), PERFORMANCE_CONTENT_TYPE, PERFORMANCE_FILENAME);
+    }
+    if (method === 'POST' && path === '/api/performance/import') {
+      unlocked(state);
+      const form = await bodyForm(input, init);
+      const file = form.get('file');
+      const approvedToken = form.get('token');
+      if (!(file instanceof File) || !/\.xlsx$/i.test(file.name)) throw new HttpError(400, 'Selecciona la plantilla de Desempeño en formato Excel (.xlsx).');
+      if (file.size > PERFORMANCE_MAX_BYTES) throw new HttpError(413, 'El archivo de Excel no puede superar 20 MB.');
+      const workbook = await readPerformanceWorkbook(await file.arrayBuffer()).catch(error => { throw new HttpError(400, error.message); });
+      const plan = planPerformanceImport(state, workbook);
+      const token = await sha256(new Blob([file, expected]));
+      if (approvedToken === null) return json(performancePreview(plan, token));
+      if (approvedToken !== token) throw new HttpError(409, 'Los datos o el archivo cambiaron. Vuelve a revisar el Excel antes de importarlo.');
+      checkErrors(plan.errors);
+      if (plan.changes.length) {
+        applyPerformanceImport(plan.changes);
+        await save(dataset, state, expected);
+      }
+      return json({ updated: plan.changes.length });
+    }
 
     if (method === 'POST' && path === '/api/students') {
       unlocked(state);

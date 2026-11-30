@@ -25,3 +25,12 @@
 @media(max-width:700px){.no-contest-confirmation{align-items:stretch;flex-direction:column}.no-contest-confirmation>.button{white-space:normal}}
 @media(max-width:700px){.cleanup-card,.danger-zone{align-items:stretch;flex-direction:column}.cleanup-card>.button,.danger-zone>.button{white-space:normal}.delete-actions>.button{flex:1 1 100%;white-space:normal}}
 .bimester-weights{grid-template-columns:repeat(3,minmax(0,1fr))}.bimester-weight-settings>p{font-size:12px;color:var(--muted);margin-top:16px}@media(max-width:700px){.bimester-weights{grid-template-columns:1fr}}
+.performance-import-card { padding: 22px; margin-bottom: 18px; }
+.performance-import-card > h2 { margin-top: 0; }
+.performance-import-card > p, .performance-errors { line-height: 1.6; }
+.performance-import-card .button-row { flex-wrap: wrap; margin-top: 16px; }
+.performance-file { display: flex; gap: 8px; align-items: center; overflow-wrap: anywhere; }
+.performance-preview, .performance-errors { max-height: 360px; overflow: auto; }
+.performance-preview table { width: 100%; }
+.performance-preview thead { position: sticky; top: 0; background: #f8f4f7; }
+.performance-errors li + li { margin-top: 6px; }

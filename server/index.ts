@@ -18,6 +18,8 @@ import { resolveReportIdentity } from '../shared/filename-identity.js';
 import { registerImportedReport, identifyReport, applyReprocessedReport, applyRescannedGrades, confirmReport, deleteReportAndStudent, deleteStudentAndReports, linkAcademic, ReportWorkflowError } from '../shared/report-workflow.js';
 import { ACADEMIC_CONTEST_LABEL, isAcademicContest } from '../shared/contests.js';
 import { hasActiveGrades } from '../shared/academic-policy.js';
+import { buildPerformanceWorkbook, PERFORMANCE_CONTENT_TYPE, PERFORMANCE_FILENAME, readPerformanceWorkbook } from '../shared/performance-workbook.js';
+import { applyPerformanceImport, performancePreview, planPerformanceImport } from '../shared/performance-import.js';
 import { Store, CapacityError } from './store.js';
 import { extractPdf } from './pdf.js';
 import { buildWorkbook } from './export.js';
@@ -286,6 +288,32 @@ export function createApp(options: {dataDir?: string} = {}) {
     const result=deleteReportAndStudent(state,String(req.params.id));
     store.transaction(()=>{store.deleteFiles(ds,result.deletedPdfIds);store.save(ds,state);});
     res.json({deleted:true,...result});
+  });
+  app.get('/api/performance/template', async (req, res) => {
+    const workbook = buildPerformanceWorkbook(store.read(dataset(req)));
+    const bytes = await workbook.xlsx.writeBuffer();
+    res.attachment(PERFORMANCE_FILENAME).type(PERFORMANCE_CONTENT_TYPE).send(Buffer.from(bytes));
+  });
+  app.post('/api/performance/import', upload.single('file'), async (req, res) => {
+    const ds = dataset(req);
+    const file = req.file;
+    if (!file || !/\.xlsx$/i.test(file.originalname)) throw new HttpError(400, 'Selecciona la plantilla de Desempeño en formato Excel (.xlsx).');
+    const workbook = await readPerformanceWorkbook(new Uint8Array(file.buffer).buffer).catch(error => { throw new HttpError(400, error.message); });
+    const state = store.read(ds);
+    unlocked(state);
+    const plan = planPerformanceImport(state, workbook);
+    const token = createHash('sha256').update(file.buffer).update(JSON.stringify(state)).digest('hex');
+    if (req.body.token === undefined) {
+      res.json(performancePreview(plan, token));
+      return;
+    }
+    if (req.body.token !== token) throw new HttpError(409, 'Los datos o el archivo cambiaron. Vuelve a revisar el Excel antes de importarlo.');
+    checkErrors(plan.errors);
+    if (plan.changes.length) {
+      applyPerformanceImport(plan.changes);
+      store.save(ds, state);
+    }
+    res.json({ updated: plan.changes.length });
   });
   app.get('/api/records/template',(_req,res)=>res.type('text/csv').attachment('plantilla_asistencia.csv').send('\uFEFFcodigo,dias,eximidos,asistencias,puntuales\nEJEMPLO-001,200,0,190,171\n'));
   app.post('/api/records/import',upload.single('file'),async(req,res)=>{

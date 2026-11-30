@@ -4,7 +4,7 @@ import { normalizeCohort } from '../shared/policy.js';
 import { resolveReportIdentity } from '../shared/filename-identity.js';
 import { contestRequiredFields, isAcademicContest } from '../shared/contests.js';
 import { hasActiveGrades, isAreaComplete } from '../shared/academic-policy.js';
-import { commitmentRequiredFields, incidentRequiredFields } from '../shared/record-validation.js';
+import { attendanceCountErrors, commitmentRequiredFields, incidentRequiredFields } from '../shared/record-validation.js';
 import { isCommitmentEnabled } from '../shared/evaluation-policy.js';
 
 const text = z.string().max(2000);
@@ -63,11 +63,7 @@ export const backupSchema = z.object({
 export function semanticStudentErrors(student: Student, settings: Settings): string[] {
   const errors: string[] = [];
   if (student.noContestParticipation === true && student.institutional.length > 0) errors.push('La confirmación de no participación en concursos no puede combinarse con registros de participación institucional.');
-  const a = student.attendance;
-  const days = a.required === null || a.exempted === null ? null : a.required - a.exempted;
-  if (days !== null && days < 0) errors.push('Los días eximidos no pueden superar los días lectivos.');
-  if (days !== null && a.attended !== null && a.attended > days) errors.push('Las asistencias no pueden superar los días exigibles.');
-  if (a.attended !== null && a.punctual !== null && a.punctual > a.attended) errors.push('Los ingresos puntuales no pueden superar las asistencias.');
+  errors.push(...attendanceCountErrors(student.attendance));
   if (new Set(student.academic.map(v=>v.areaId)).size !== student.academic.length) errors.push('Hay áreas académicas duplicadas.');
   for (const area of student.academic) {
     const def = settings.areas.find(v=>v.id===area.areaId);

@@ -1,8 +1,18 @@
-import type { Commitment, DisciplineType, Incident } from './types';
+import type { Attendance, Commitment, DisciplineType, Incident } from './types';
 
 export const isValidRecordDate = (value: string): boolean => /^\d{4}-\d{2}-\d{2}$/.test(value)
   && !Number.isNaN(Date.parse(`${value}T00:00:00Z`))
   && new Date(`${value}T00:00:00Z`).toISOString().slice(0, 10) === value;
+
+export function attendanceCountErrors(attendance: Attendance): string[] {
+  const { required, exempted, attended, punctual } = attendance;
+  const days = required === null || exempted === null ? null : required - exempted;
+  const errors: string[] = [];
+  if (days !== null && days < 0) errors.push('Los días eximidos no pueden superar los días lectivos.');
+  if (days !== null && attended !== null && attended > days) errors.push('Las asistencias no pueden superar los días exigibles.');
+  if (attended !== null && punctual !== null && punctual > attended) errors.push('Los ingresos puntuales no pueden superar las asistencias.');
+  return errors;
+}
 
 /** Record verification and approval of the category's discount are separate decisions. */
 export function incidentRequiredFields(
