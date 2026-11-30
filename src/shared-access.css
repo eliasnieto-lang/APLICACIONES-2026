@@ -1,0 +1,24 @@
+.shared-login {
+  width: min(420px, calc(100% - 32px));
+  margin: 8vh auto;
+  padding: 32px;
+}
+
+.shared-login img { width: 185px; max-width: 100%; }
+.shared-login h1, .shared-conduct h1 { font-size: 2rem; }
+.shared-login form { display: grid; gap: 16px; }
+.shared-login .field input, .shared-conduct .field input { font-size: 1.1rem; }
+
+.shared-conduct { max-width: 1050px; margin: 0 auto; padding: clamp(16px, 4vw, 42px); }
+.shared-conduct > .card { padding: clamp(16px, 3vw, 24px); }
+.shared-header { display: flex; align-items: end; justify-content: space-between; flex-wrap: wrap; gap: 16px; margin-bottom: 16px; }
+.shared-header h1 { margin: 0; }
+.shared-header .field { flex: 1 1 220px; }
+.shared-back { margin: 10px 0; }
+.shared-student-list { display: grid; }
+.shared-student { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; text-align: left; padding: 14px 8px; border: 0; border-top: 1px solid var(--border); background: white; color: inherit; }
+.shared-student:hover, .shared-student:focus-visible { background: #f9f0f3; }
+.shared-student small { display: block; margin-top: 4px; }
+.shared-save { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin-top: 18px; }
+.shared-dashboard { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 16px; padding: 12px 16px; }
+.shared-dashboard strong { flex: 1 1 150px; }

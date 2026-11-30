@@ -16,7 +16,7 @@ La visualización de un archivo `index.html` dentro del chat no ejecuta el servi
 
 Para usarla en tu computadora, instala y abre Docker Desktop, descomprime el paquete completo y ejecuta **ABRIR_APP_WINDOWS.bat** en Windows, o `bash abrir-app.sh` en Linux/macOS. El lanzador construye los componentes, espera a que la aplicación esté lista y abre tu navegador. **DETENER_APP_WINDOWS.bat**, o `docker compose stop`, detiene la aplicación sin borrar el volumen de datos. La primera instalación requiere Internet.
 
-El paquete se genera con `python3 scripts/package-release.py` en `entregables/Circulos_2027_Aplicacion.zip`. Usa una lista explícita de archivos y excluye los datos reales, credenciales, Git y caches de desarrollo. Para un enlace web compartido, utiliza el Dockerfile en un alojamiento elegido con almacenamiento persistente en `/app/data`; no se ha realizado ese despliegue.
+El paquete se genera con `python3 scripts/package-release.py` en `entregables/Circulos_2027_Aplicacion.zip`. Usa una lista explícita de archivos y excluye los datos reales, credenciales, Git y caches de desarrollo. Consulta [la edición compartida](docs/WEB.md#edición-compartida) para publicar una base central con acceso de administración y de conducta.
 
 ## Iniciar
 

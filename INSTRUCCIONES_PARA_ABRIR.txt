@@ -17,6 +17,11 @@ ABRIR EN TU COMPUTADORA WINDOWS
 Para volver a entrar, abre Docker Desktop y ejecuta el mismo archivo.
 Para detener el programa, usa DETENER_APP_WINDOWS.bat.
 
+PARA TRABAJAR CON UN COLABORADOR DESDE TU COMPUTADORA
+
+Consulta docs/COMPARTIR_WINDOWS.md. ABRIR_APP_COMPARTIDA_WINDOWS.bat genera
+el enlace privado y prepara las cuentas de administración y conducta.
+
 EN LINUX O MAC
 
 Con Docker y Compose V2 disponibles, ejecuta: bash abrir-app.sh

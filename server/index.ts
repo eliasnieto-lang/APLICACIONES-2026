@@ -10,6 +10,7 @@ import ExcelJS from 'exceljs';
 import { parse as parseCsv } from 'csv-parse/sync';
 import { ZodError } from 'zod';
 import type { AppState, Dataset, HistoryEntry, PdfRecord, Student } from '../shared/types.js';
+import type { ConductDetail, ConductStudent, Session } from '../shared/access.js';
 import { createStudent, createDemoState } from '../shared/defaults.js';
 import { calculateStudent, validateSettings, cohortRecordApplies } from '../shared/calculations.js';
 import { normalizeCohort, isReportApproved } from '../shared/policy.js';
@@ -21,11 +22,13 @@ import { hasActiveGrades } from '../shared/academic-policy.js';
 import { Store, CapacityError } from './store.js';
 import { extractPdf } from './pdf.js';
 import { buildWorkbook } from './export.js';
-import { backupSchema, newStudentSchema, settingsSchema, studentSchema, semanticStudentErrors, stateReferenceErrors } from './validation.js';
+import { backupSchema, conductUpdateSchema, disciplineErrors, newStudentSchema, settingsSchema, studentSchema, semanticStudentErrors, stateReferenceErrors } from './validation.js';
+import { createSharedAccess } from './access.js';
 
 class HttpError extends Error { constructor(public status: number, message: string, public details?: string[]) { super(message); } }
 const same=(a:unknown,b:unknown)=>isDeepStrictEqual(a,b);
 const stamp=()=>new Date().toISOString();
+const nextStudentRevision=(previous:string)=>new Date(Math.max(Date.now(), (Date.parse(previous) || 0) + 1)).toISOString();
 const pdfFilename=(value:string):string=>{
   // Multipart headers are read as latin1 by busboy; restore valid UTF-8 names once.
   const decoded=Buffer.from(value,'latin1').toString('utf8');
@@ -37,6 +40,14 @@ const dataset=(req:Request):Dataset=>{ const v=req.query.dataset??'real'; if(v!=
 const unlocked=(state:AppState)=>{if(state.settings.closed) throw new HttpError(423,'La evaluación está cerrada. Reábrala en Parámetros antes de modificar registros.');};
 const checkErrors=(errors:string[])=>{if(errors.length) throw new HttpError(400,errors[0],errors);};
 const findStudent=(state:AppState,id:string)=>{const student=state.students.find(s=>s.id===id);if(!student) throw new HttpError(404,'Estudiante no encontrado.');return student;};
+const conductStudent = (student: Student): ConductStudent => ({
+  id: student.id, name: student.name, grade: student.grade, section: student.section,
+  ready: isReportApproved(student), confirmed: student.discipline.confirmed,
+});
+const conductDetail = (state: AppState, student: Student): ConductDetail => ({
+  ...conductStudent(student), updatedAt: student.updatedAt, discipline: student.discipline,
+  closed: state.settings.closed, types: state.settings.disciplineTypes,
+});
 function syncExistingCohortRecords(student:Student,settings:AppState['settings']) {
   if(student.commitmentEnabled===false)return;
   const before={institutional:structuredClone(student.institutional),family:structuredClone(student.family)};
@@ -51,15 +62,53 @@ function syncExistingCohortRecords(student:Student,settings:AppState['settings']
   if(!same(before,after)){student.validated.commitment=false;student.history.push(audit('Sincronización de criterios comunes de cohorte',before,after));}
 }
 
-export function createApp(options: {dataDir?: string} = {}) {
+export function createApp(options: {dataDir?: string; accessEnv?: NodeJS.ProcessEnv} = {}) {
   const app=express();
+  const access=createSharedAccess(options.accessEnv);
   const store=new Store(options.dataDir??process.env.DATA_DIR??path.resolve('data'));
   app.locals.store=store;
   app.disable('x-powered-by');
-  app.use(express.json({limit:'512mb'}));
   app.use('/api',(_req,res,next)=>{res.setHeader('Cache-Control','no-store');next();});
-  const upload=multer({storage:multer.memoryStorage(),limits:{fileSize:20*1024*1024,files:50,fields:10,fieldSize:10000}});
   app.get('/api/health',(_req,res)=>res.json({status:'ok',storage:'sqlite',version:'1.0.0'}));
+  if (access) {
+    app.use('/api', access.sameOrigin);
+    app.use('/api/session', access.session);
+    app.use('/api', access.requireSession);
+    app.get('/api/conduct', (_req, res) => {
+      const state = store.read('real');
+      res.json(state.students.map(conductStudent));
+    });
+    app.get('/api/conduct/:id', (req, res) => {
+      const state = store.read('real');
+      res.json(conductDetail(state, findStudent(state, req.params.id)));
+    });
+    app.put('/api/conduct/:id', express.json({ limit: '64mb' }), (req, res) => {
+      const state = store.read('real');
+      unlocked(state);
+      const student = findStudent(state, req.params.id);
+      if (!isReportApproved(student)) throw new HttpError(409, 'La libreta del estudiante está pendiente de confirmación.');
+      const { discipline, expectedUpdatedAt } = conductUpdateSchema.parse(req.body);
+      if (expectedUpdatedAt !== student.updatedAt) throw new HttpError(409, 'La ficha cambió desde que la abriste. Vuelve a abrirla y revisa los cambios antes de guardar.');
+      checkErrors(disciplineErrors(discipline, state.settings.disciplineTypes));
+      if (discipline.confirmed && discipline.incidents.some(incident => !incident.verified)) {
+        throw new HttpError(400, 'Verifica todas las incidencias antes de confirmar el registro disciplinario.');
+      }
+      if (!same(discipline, student.discipline)) {
+        const account = res.locals.accountRole === 'collaborator' ? 'colaborador' : 'administrador';
+        student.history.push(audit(`Disciplina · ${account}`, student.discipline, discipline));
+        student.discipline = discipline;
+        student.validated.performance = false;
+        student.updatedAt = nextStudentRevision(student.updatedAt);
+        store.save('real', state);
+      }
+      res.json(conductDetail(state, student));
+    });
+    app.use('/api', access.requireAdministrator);
+  } else {
+    app.get('/api/session', (_req, res) => res.json({ mode: 'local' } satisfies Session));
+  }
+  app.use(express.json({limit:'512mb'}));
+  const upload=multer({storage:multer.memoryStorage(),limits:{fileSize:20*1024*1024,files:50,fields:10,fieldSize:10000}});
   app.get('/api/state',(req,res)=>res.json(store.read(dataset(req))));
   app.post('/api/students',(req,res)=>{
     const ds=dataset(req),state=store.read(ds);unlocked(state);
@@ -75,7 +124,7 @@ export function createApp(options: {dataDir?: string} = {}) {
     const current=findStudent(state,String(req.params.id));
     const student=studentSchema.parse({...req.body,reportApproval:current.reportApproval,commitmentEnabled:req.body.commitmentEnabled===undefined?current.commitmentEnabled??true:req.body.commitmentEnabled,circleStatus:req.body.circleStatus===undefined?current.circleStatus??'pending':req.body.circleStatus,noContestParticipation:req.body.noContestParticipation===undefined?current.noContestParticipation??false:req.body.noContestParticipation}) as Student;
     if(student.id!==current.id)throw new HttpError(400,'El identificador del estudiante no se puede modificar.');
-    if(student.updatedAt!==current.updatedAt)throw new HttpError(409,'El expediente cambió en otra pestaña. Recargue antes de guardar.');
+    if(student.updatedAt!==current.updatedAt)throw new HttpError(409,'El expediente cambió en otra sesión. Recargue antes de guardar.');
     const cohort=normalizeCohort(student.grade,student.section);
     if(!cohort)throw new HttpError(400,'Seleccione un grado de 1.º a 5.º de secundaria y una sección de A a E.');
     student.grade=cohort.grade;student.section=cohort.section;
@@ -104,7 +153,7 @@ export function createApp(options: {dataDir?: string} = {}) {
     if(student.validated.performance&&result.b===null)throw new HttpError(400,'Complete asistencia y disciplina antes de validar desempeño.');
     if(student.commitmentEnabled!==false&&student.validated.commitment&&result.c===null)throw new HttpError(400,'Complete y revise los compromisos antes de validar el ámbito C.');
     for(const field of ['code','name','grade','section','academic','attendance','discipline','institutional','family','validated','commitmentEnabled','circleStatus','noContestParticipation'] as const){if(!same(current[field],student[field]))student.history.push(audit(field,current[field],student[field]));}
-    student.pdfIds=current.pdfIds;student.createdAt=current.createdAt;student.updatedAt=stamp();
+    student.pdfIds=current.pdfIds;student.createdAt=current.createdAt;student.updatedAt=nextStudentRevision(current.updatedAt);
     state.students[state.students.findIndex(s=>s.id===student.id)]=student;
     store.save(ds,state);res.json(student);
   });
@@ -174,10 +223,12 @@ export function createApp(options: {dataDir?: string} = {}) {
       else {
         const dir=await mkdtemp(path.join(os.tmpdir(),'circulos-pdf-'));
         try{
-          const source=path.join(dir,'document.pdf');await writeFile(source,file.buffer);
           const extractionSettings=structuredClone(state.settings);
-          const sourceIdentity=resolveReportIdentity(pdf);
-          Object.assign(pdf,await extractPdf(source,extractionSettings,{identityFromFilename:Boolean(sourceIdentity.name&&normalizeCohort(sourceIdentity.grade,sourceIdentity.section)),cohort:sourceIdentity}));
+          try {
+            const source=path.join(dir,'document.pdf');await writeFile(source,file.buffer);
+            const sourceIdentity=resolveReportIdentity(pdf);
+            Object.assign(pdf,await extractPdf(source,extractionSettings,{identityFromFilename:Boolean(sourceIdentity.name&&normalizeCohort(sourceIdentity.grade,sourceIdentity.section)),cohort:sourceIdentity}));
+          } finally { await rm(dir,{recursive:true,force:true}); }
           // Extraction can take time; reload so simultaneous manual edits are retained.
           state=store.read(ds);unlocked(state);
           if(!same(extractionSettings,state.settings)){
@@ -195,7 +246,6 @@ export function createApp(options: {dataDir?: string} = {}) {
           pdf.warnings=[message];
           if(pdf.status==='review'){pdf.warnings.push('El nombre y el aula se obtuvieron del archivo. Las notas no reconocidas quedan pendientes de revisión.');registerImportedReport(state,pdf);}
         }
-        finally{await rm(dir,{recursive:true,force:true});}
       }
       state.pdfs.push(pdf);store.transaction(()=>{store.putFile(ds,pdf.id,file.buffer);store.save(ds,state);});processed.push(pdf);
     }
@@ -366,7 +416,7 @@ export function createApp(options: {dataDir?: string} = {}) {
 
 if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url)){
   const app=createApp();const port=Number(process.env.PORT)||3001;
-  const server=app.listen(port,'0.0.0.0',()=>console.log(`Círculos API disponible en puerto ${port}`));
+  const server=app.listen(port,process.env.CIRCULOS_BIND_HOST??'0.0.0.0',()=>console.log(`Círculos API disponible en puerto ${port}`));
   const shutdown=()=>server.close(()=>{app.locals.store.close();process.exit(0);});
   process.once('SIGTERM',shutdown);process.once('SIGINT',shutdown);
 }

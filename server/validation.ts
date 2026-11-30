@@ -15,12 +15,14 @@ const areaDefinition = z.object({ id, name: z.string().min(1).max(200), group: z
 const academic = z.object({ areaId: id, grades: z.array(z.array(grade).min(3).max(4)).max(100), validated: z.boolean() });
 const attendance = z.object({ required: count, attended: count, punctual: count, exempted: count, validated: z.boolean() });
 const incident = z.object({ id, typeId: z.string().max(150), date: text, description: text, measure: text.default(''), evidence: text.default(''), verified: z.boolean() });
+const discipline = z.object({ confirmed: z.boolean(), incidents: z.array(incident).max(1000) });
+export const conductUpdateSchema = z.strictObject({ expectedUpdatedAt: text, discipline });
 const commitment = z.object({ id, catalogId: id.optional(), name: text, date: text, required: z.boolean().default(true), status: z.enum(['pending','fulfilled','missed','justified','na']), justification: text.default(''), evidence: text.default(''), validated: z.boolean(), placement: text.optional(), representingSchool: z.boolean().optional(), eventType: z.literal('academic_contest').optional(), scope: z.enum(['local','regional','national']).optional() });
 const contestCommitment = commitment.extend({ eventType: z.literal('academic_contest'), name: text.default(''), required: z.boolean().default(false), status: z.enum(['pending','fulfilled','missed','justified','na']).default('pending'), justification: text.default(''), evidence: text.default('') });
 const history = z.object({ id, date: text, field: text, before: z.string().max(100000), after: z.string().max(100000) });
 export const studentSchema = z.object({
   id, code: z.string().trim().min(1).max(100), name: z.string().trim().min(1).max(200), grade: z.string().trim().min(1).max(60), section: z.string().trim().min(1).max(20),
-  academic: z.array(academic).max(100), attendance, discipline: z.object({ confirmed: z.boolean(), incidents: z.array(incident).max(1000) }),
+  academic: z.array(academic).max(100), attendance, discipline,
   institutional: z.array(z.union([contestCommitment, commitment])).max(2000), family: z.array(commitment).max(2000),
   validated: z.object({ academic: z.boolean(), performance: z.boolean(), commitment: z.boolean() }),
   history: z.array(history).max(100000), pdfIds: z.array(id).max(1000), createdAt: text, updatedAt: text,
@@ -60,6 +62,18 @@ export const backupSchema = z.object({
   files:z.array(z.object({id,content:z.string().max(28_000_000)})).max(10000),
 });
 
+export function disciplineErrors(discipline: Student['discipline'], types: Settings['disciplineTypes']): string[] {
+  const errors: string[] = [];
+  if (new Set(discipline.incidents.map(incident => incident.id)).size !== discipline.incidents.length) errors.push('Hay incidencias duplicadas.');
+  for (const incident of discipline.incidents) {
+    const type = types.find(value => value.id === incident.typeId);
+    if (!type && (incident.typeId.trim() || incident.verified)) errors.push('La categoría disciplinaria no existe en el catálogo.');
+    const missing = incidentRequiredFields(incident, types);
+    if (incident.verified && missing.length) errors.push(`Una incidencia verificada necesita ${missing.join(', ')}.`);
+  }
+  return errors;
+}
+
 export function semanticStudentErrors(student: Student, settings: Settings): string[] {
   const errors: string[] = [];
   if (student.noContestParticipation === true && student.institutional.length > 0) errors.push('La confirmación de no participación en concursos no puede combinarse con registros de participación institucional.');
@@ -74,13 +88,7 @@ export function semanticStudentErrors(student: Student, settings: Settings): str
     if (!def || def.competencies.length !== area.grades.length) errors.push('Las áreas y competencias deben corresponder al catálogo vigente.');
     if (def && hasActiveGrades(area) && area.validated && !isAreaComplete(def, area, student)) errors.push('No se puede validar un área con calificaciones vacías en I, II o III, salvo Indaga completamente vacía y no cursada.');
   }
-  if (new Set(student.discipline.incidents.map(v=>v.id)).size !== student.discipline.incidents.length) errors.push('Hay incidencias duplicadas.');
-  for (const incident of student.discipline.incidents) {
-    const type=settings.disciplineTypes.find(v=>v.id===incident.typeId);
-    if (!type && (incident.typeId.trim() || incident.verified)) errors.push('La categoría disciplinaria no existe en el catálogo.');
-    const missing = incidentRequiredFields(incident, settings.disciplineTypes);
-    if (incident.verified && missing.length) errors.push(`Una incidencia verificada necesita ${missing.join(', ')}.`);
-  }
+  errors.push(...disciplineErrors(student.discipline, settings.disciplineTypes));
   for (const record of isCommitmentEnabled(student) ? [...student.institutional,...student.family] : []) {
     const contest = student.institutional.includes(record) && isAcademicContest(record);
     if (contest) {

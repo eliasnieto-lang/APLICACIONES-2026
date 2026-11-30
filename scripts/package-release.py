@@ -10,8 +10,9 @@ output.mkdir(exist_ok=True)
 archive = output / "Circulos_2027_Aplicacion.zip"
 files = [
     "package.json", "package-lock.json", "tsconfig.json", "vite.config.ts", "index.html",
-    "Dockerfile", "compose.yaml", ".dockerignore", ".gitignore", "README.md",
+    "Dockerfile", "compose.yaml", "compose.compartida.yaml", ".dockerignore", ".gitignore", "README.md",
     "INSTRUCCIONES_PARA_ABRIR.txt", "ABRIR_APP_WINDOWS.bat", "DETENER_APP_WINDOWS.bat", "abrir-app.sh",
+    "ABRIR_APP_COMPARTIDA_WINDOWS.bat", "DETENER_APP_COMPARTIDA_WINDOWS.bat",
 ]
 folders = ["src", "server", "shared", "public", "scripts", "tests", "docs", "dist"]
 selected = [root / name for name in files]

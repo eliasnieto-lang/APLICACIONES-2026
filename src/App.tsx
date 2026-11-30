@@ -31,7 +31,7 @@ function Progress({ value, tone = '' }: { value: number; tone?: string }) {
   return <div className={`progress-track ${tone}`} role="progressbar" aria-valuenow={Math.round(value)} aria-valuemin={0} aria-valuemax={100}><div className="progress-fill" style={{ width: `${Math.min(100, value)}%` }} /></div>;
 }
 
-export default function App() {
+export default function App({ onLogout }: { onLogout?: () => Promise<void> }) {
   const [state, setState] = useState<AppState | null>(null);
   const [dataset, setDataset] = useState<Dataset>('real');
   const activeDataset = useRef(dataset);
@@ -163,6 +163,19 @@ export default function App() {
     await operation;
   }
   async function saveSettings(settings: Settings, confirmReopen = false) { await request('/settings', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...settings, confirmReopen }) }); await refresh(); notify('Parámetros guardados.'); }
+  async function runSharedAction(action: () => Promise<void>) {
+    if (busy || deletionInFlight.current) return;
+    setBusy(true);
+    try {
+      const pending = [...pendingStudentSaves.current.values()].flatMap(saves => [...saves]);
+      if ((await Promise.all(pending)).some(saved => !saved)) throw new Error('Hay cambios pendientes. Abre la ficha y vuelve a guardar.');
+      await action();
+    } catch (failure) {
+      notify((failure as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
   async function download(path: string, fallback: string, requestDataset = dataset) { if (busy || deletionInFlight.current) return; setBusy(true); try { const r = await fetch(url(path, requestDataset)); if (!r.ok) { const e = await r.json(); throw new Error(e.error); } const blob = await r.blob(); const href = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = href; a.download = r.headers.get('content-disposition')?.match(/filename="?([^";]+)"?/)?.[1] || fallback; a.click(); setTimeout(() => URL.revokeObjectURL(href), 1500); notify('Archivo generado y descargado.'); } catch (e) { notify((e as Error).message); } finally { setBusy(false); } }
   const exportRanking = () => download(`/export?grade=${encodeURIComponent(grade)}&section=${encodeURIComponent(section)}`, `Ranking_Circulos_2027_${dataset}.xlsx`);
   const enabledStudents = state?.students.filter(student => normalizeCohort(student.grade, student.section)) || [];
@@ -195,6 +208,11 @@ export default function App() {
       <header className="topbar"><div className="breadcrumb"><button className="icon-button mobile-menu" aria-label="Abrir menú" onClick={() => setSidebar(true)}><Menu size={22} /></button><span>Círculos de Estudios</span><ChevronRight size={13} /><strong>{currentStudent ? 'Ficha del estudiante' : title}</strong></div><div className="topbar-actions"><span className="cycle-tag"><span className="status-dot" /> Proceso {state?.settings.year || 2027}</span><button className={`dataset-button ${dataset === 'demo' ? 'is-demo' : ''}`} disabled={deleting} onClick={() => switchDataset(dataset === 'real' ? 'demo' : 'real')}><Sparkles size={15} />{dataset === 'demo' ? 'Demo · datos ficticios' : 'Explorar demostración'}<ChevronDown size={13} /></button><div className="topbar-divider" /><button className="icon-button" title="Descargar copia de seguridad" aria-label="Descargar copia de seguridad" onClick={() => download('/backup', `Respaldo_Circulos_${dataset}.json`)} disabled={!state || busy || deleting}><DatabaseBackup size={20} /></button><button className="icon-button" title="Restaurar copia de seguridad" aria-label="Restaurar copia de seguridad" onClick={() => restoreInput.current?.click()} disabled={!state || busy || deleting}><RotateCcw size={19} /></button><input type="file" hidden accept=".json,application/json" ref={restoreInput} onChange={e => { setRestore(e.target.files?.[0] || null); e.target.value = ''; }} /><span className="operator-avatar">AE</span></div></header>
       <main className="main-content">
         {isBrowserEdition() && <div className="notice"><DatabaseBackup size={18} /><span><strong>Versión web · datos guardados en este navegador.</strong> Conserva copias de seguridad para trasladar o recuperar tus registros. No se envían los PDF ni los datos a un servidor.</span></div>}
+        {onLogout && page === 'dashboard' && <div className="card shared-dashboard">
+          <strong>Datos compartidos</strong>
+          <button type="button" className="button secondary" disabled={busy || deleting} onClick={() => void runSharedAction(async () => { await refresh(); notify('Datos actualizados.'); })}>Actualizar datos</button>
+          <button type="button" className="button ghost" disabled={busy || deleting} onClick={() => void runSharedAction(onLogout)}>Cerrar sesión</button>
+        </div>}
         {dataset === 'demo' && <div className="demo-banner"><Sparkles size={16} /><span><strong>Espacio de demostración.</strong> Estos datos son ficticios y están separados de tus registros reales.</span><button disabled={deleting} onClick={() => switchDataset('real')}>Ir a datos reales <ArrowRight size={14} /></button></div>}
         {state?.settings.closed && <div className="notice warning"><ShieldCheck size={18} />Evaluación cerrada. Los registros están protegidos. Puedes reabrirla desde Parámetros.</div>}
         {error && <div className="notice danger"><AlertCircle size={18} />{error}<button className="button secondary" onClick={() => refresh().catch(e => setError(e.message))}>Reintentar</button></div>}

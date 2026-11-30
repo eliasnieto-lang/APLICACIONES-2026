@@ -27,4 +27,27 @@ El propietario debe habilitar GitHub Pages desde **Settings → Pages → Build 
 
 La existencia del HTML o de la rama no demuestra que haya una dirección pública activa. Solo debe darse un enlace de acceso después de que la publicación finalice y se compruebe esa dirección.
 
-El alojamiento estático publica la aplicación; los registros introducidos permanecen en el navegador del operador. Para compartir una base central entre varias computadoras, utiliza la edición de servidor con almacenamiento persistente y el acceso institucional correspondiente.
+El alojamiento estático publica la aplicación. Los registros introducidos permanecen en el navegador del operador.
+
+## Edición compartida
+
+Si quieres guardar la base en tu computadora, sigue la [instalación compartida en Windows](COMPARTIR_WINDOWS.md).
+
+Publica el `Dockerfile` en un servicio con HTTPS y un disco persistente montado en `/app/data`. Usa una sola instancia para mantener una base SQLite y las sesiones de acceso en común. El servicio puede comprobar el estado de la instancia mediante `/api/health`.
+
+La imagen de alojamiento usa la etapa `shared` y requiere estas variables antes de iniciar:
+
+| Variable | Valor |
+| --- | --- |
+| `CIRCULOS_SHARED_ORIGIN` | Origen HTTPS del nuevo enlace, como `https://circulos.example.org`. |
+| `CIRCULOS_ADMIN_PASSWORD` | Contraseña de `administrador`, guardada como secreto. |
+| `CIRCULOS_COLLABORATOR_PASSWORD` | Contraseña de `colaborador`, guardada como secreto. |
+
+Genera una contraseña aleatoria distinta para cada cuenta, de 24 a 256 caracteres. Entrega al colaborador únicamente sus credenciales. Cambiar un secreto y reiniciar el servicio cierra las sesiones abiertas.
+
+1. En el navegador original y en **Datos reales**, descarga la copia desde el icono **Descargar copia de seguridad** de la barra superior. El JSON contiene los expedientes y las libretas originales.
+2. Abre el nuevo enlace como `administrador`. En la base compartida recién creada, pulsa **Restaurar copia de seguridad**, selecciona el JSON y confirma **Restaurar datos**. Comprueba que figuren tus estudiantes y sus libretas.
+3. El `colaborador` usa el mismo enlace con su propia contraseña. Puede consultar el nombre y aula de los estudiantes y registrar la disciplina de aquellos con libreta confirmada. Pulsa **Guardar conducta** al terminar cada ficha.
+4. Abre el panel principal como `administrador` y pulsa **Actualizar datos** para ver los cambios guardados. El historial de la ficha identifica los cambios de disciplina del colaborador. La validación final de Desempeño pasa a pendiente para que la administración revise el cambio.
+
+Si dos sesiones intentan guardar la misma ficha, la edición que parta de una revisión anterior pide volver a abrirla y revisar los cambios. La evaluación cerrada bloquea nuevas ediciones de disciplina.

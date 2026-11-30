@@ -37,5 +37,8 @@ USER node
 VOLUME ["/app/data"]
 EXPOSE 3001
 HEALTHCHECK --interval=20s --timeout=5s --start-period=20s --retries=3 \
-  CMD node --input-type=module -e "const r=await fetch('http://127.0.0.1:'+process.env.PORT+'/api/state');if(!r.ok)process.exit(1);const s=await r.json();if(!Array.isArray(s.students)||!s.settings||!Array.isArray(s.pdfs))process.exit(1);"
+  CMD node --input-type=module -e "const r=await fetch('http://127.0.0.1:'+process.env.PORT+'/api/health');if(!r.ok||(await r.json()).status!=='ok')process.exit(1);"
 CMD ["./node_modules/.bin/tsx", "server/index.ts"]
+
+FROM runtime AS shared
+ENV CIRCULOS_SHARED_REQUIRED=1

@@ -1,0 +1,42 @@
+name: circulos-compartida
+
+services:
+  red:
+    image: tailscale/tailscale:stable@sha256:72c1e19e0aedca96b8533bbb0b4368564410ff20b17e53b804eb6c1f04a31be4
+    environment:
+      TS_HOSTNAME: circulos-2027
+      TS_STATE_DIR: /var/lib/tailscale
+      TS_USERSPACE: 'true'
+      TS_AUTH_ONCE: 'true'
+    volumes:
+      - red:/var/lib/tailscale
+    restart: unless-stopped
+
+  circulos:
+    build:
+      context: .
+      target: shared
+    network_mode: service:red
+    depends_on:
+      - red
+    init: true
+    environment:
+      CIRCULOS_BIND_HOST: 127.0.0.1
+      CIRCULOS_SHARED_ORIGIN:
+      CIRCULOS_ADMIN_PASSWORD:
+      CIRCULOS_COLLABORATOR_PASSWORD:
+    volumes:
+      - datos:/app/data
+    read_only: true
+    tmpfs:
+      - /tmp:rw,nosuid,noexec,size=256m
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+    stop_grace_period: 20s
+
+volumes:
+  red:
+  datos:
