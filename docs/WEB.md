@@ -21,9 +21,11 @@ Usa **Descargar copia de seguridad** para conservar el estado y los originales P
 
 ## Asistencia y disciplina en Excel
 
-En **Desempeño en Excel**, descarga la plantilla con los alumnos cuyas libretas están confirmadas. Completa la hoja **DESEMPEÑO** con los conteos de asistencia y la revisión de disciplina. Si hay incidencias, registra cada caso en **INCIDENCIAS** con el mismo N.° que identifica al alumno en el archivo.
+En **Desempeño en Excel**, descarga la plantilla con los nombres, grados y secciones de los alumnos cuyas libretas están confirmadas. Las pestañas **ASISTENCIA Y PUNTUALIDAD** y **DISCIPLINA** parten de una fila por alumno. En **DISCIPLINA**, elige **Sin incidencias** cuando corresponda o registra el caso junto al nombre. Para registrar otro caso del mismo alumno, duplica su fila y completa los datos de la otra incidencia.
 
 Pulsa **Cargar Excel**, revisa las fichas que se actualizarán y selecciona **Aplicar cambios**. Las celdas vacías conservan los datos de la ficha. Los registros de incidencias se añaden o actualizan si coinciden en categoría, fecha y descripción. Revisa el resultado y valida Desempeño en la ficha. El archivo se procesa en el navegador.
+
+También puedes cargar planillas anteriores con las hojas **DESEMPEÑO** e **INCIDENCIAS**.
 
 ## Publicación
 

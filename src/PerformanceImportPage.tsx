@@ -63,7 +63,8 @@ export default function PerformanceImportPage({ dataset, closed, downloading, on
     </div></div>
     <section className="card performance-import-card">
       <h2>Plantilla y carga</h2>
-      <p>Descarga una fila por alumno con libreta confirmada. Tu colaborador llena <strong>DESEMPEÑO</strong> y añade una fila en <strong>INCIDENCIAS</strong> por cada caso.</p>
+      <p>Descarga los nombres y aulas de los alumnos con libreta confirmada en las dos pestañas.</p>
+      <p>Tu colaborador completa los conteos en <strong>ASISTENCIA Y PUNTUALIDAD</strong>. En <strong>DISCIPLINA</strong> selecciona <strong>Sin incidencias</strong> o registra el caso en la fila del alumno.</p>
       <div className="button-row">
         <button type="button" className="button secondary" disabled={pending || downloading} onClick={() => void onDownload()}><Download size={17} /> Descargar plantilla con alumnos</button>
         <button type="button" className="button primary" disabled={closed || pending || downloading} onClick={() => input.current?.click()}><Upload size={17} /> Cargar Excel</button>

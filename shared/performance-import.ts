@@ -1,12 +1,12 @@
 import type { CellValue } from 'exceljs';
 import { calculateStudent } from './calculations.js';
-import { DISCIPLINE_STATUSES, type PerformanceRow, type PerformanceWorkbookRows } from './performance-workbook.js';
+import { ATTENDANCE_SHEET, DISCIPLINE_SHEET, DISCIPLINE_STATUSES, type PerformanceRow, type PerformanceWorkbookRows } from './performance-workbook.js';
 import { isReportApproved, normalizeCohort } from './policy.js';
 import { attendanceCountErrors, incidentRequiredFields } from './record-validation.js';
 import type { AppState, Attendance, Incident, Settings, Student } from './types.js';
 
 type IncidentDraft = Omit<Incident, 'id'> & { id?: string };
-type WorkbookIncident = Omit<IncidentDraft, 'verified'> & { verified?: boolean; row: number };
+type WorkbookIncident = Omit<IncidentDraft, 'verified'> & { verified?: boolean; location: string };
 type DisciplineDraft = { confirmed: boolean; incidents: IncidentDraft[] };
 interface PerformanceChange {
   student: Student;
@@ -57,6 +57,46 @@ function excelDate(value: string) {
   return parts ? `${parts[3]}-${parts[2].padStart(2, '0')}-${parts[1].padStart(2, '0')}` : value;
 }
 
+function readIncident(fields: string[], settings: Settings, location: string): WorkbookIncident {
+  const [category, rawDate, description, measure, evidence, verification] = fields;
+  const matches = settings.disciplineTypes.filter(type => comparable(type.name) === comparable(category));
+  const incident = { typeId: matches.length === 1 ? matches[0].id : '', date: excelDate(rawDate), description, measure, evidence, verified: verifiedValue(verification), location };
+  const missing = incidentRequiredFields(incident, settings.disciplineTypes);
+  if (missing.length) throw new Error(`Completa ${missing.join(', ')} con los datos de la incidencia y las categorías vigentes.`);
+  if ([description, measure, evidence].some(value => value.length > 2000)) throw new Error('La descripción, medida y evidencia admiten hasta 2 000 caracteres cada una.');
+  return incident;
+}
+
+function readDisciplineStatus(value: string) {
+  if (!value) return '';
+  const status = DISCIPLINE_STATUSES.find(item => comparable(item) === comparable(value));
+  if (!status) throw new Error('Selecciona un Estado de disciplina de la lista.');
+  return status;
+}
+
+function matchStudents(students: Student[]) {
+  const studentsById = new Map(students.map(student => [student.id, student]));
+  const studentsByNameAndClass = new Map<string, Student[]>();
+  for (const student of students) {
+    const classroom = normalizeCohort(student.grade, student.section)?.label;
+    if (!classroom) continue;
+    const key = JSON.stringify([comparable(student.name), classroom]);
+    const matches = studentsByNameAndClass.get(key) ?? [];
+    matches.push(student);
+    studentsByNameAndClass.set(key, matches);
+  }
+  return (name: string, grade: string, section: string, id: string) => {
+    const classroom = normalizeCohort(grade, section)?.label;
+    if (!name || !classroom) throw new Error('Completa los apellidos y nombres, el grado y la sección del alumno.');
+    const matches = studentsByNameAndClass.get(JSON.stringify([comparable(name), classroom])) ?? [];
+    const student = id ? studentsById.get(id) : matches.length === 1 ? matches[0] : undefined;
+    if (!id && matches.length > 1) throw new Error('Hay alumnos con el mismo nombre y aula. Usa la plantilla descargada con los expedientes desde la aplicación.');
+    if (!student || !matches.includes(student)) throw new Error('El nombre y aula no corresponden a un expediente de este espacio. Revisa la fila o descarga la plantilla con alumnos.');
+    if (!isReportApproved(student)) throw new Error('Confirma la libreta de este alumno antes de importar el desempeño.');
+    return student;
+  };
+}
+
 function planAttendance(student: Student, settings: Settings, fields: string[], verification: string): Attendance | undefined {
   if (!fields.some(Boolean) && !verification) return undefined;
   const previous = student.attendance;
@@ -78,20 +118,18 @@ function planAttendance(student: Student, settings: Settings, fields: string[], 
   return countsChanged || next.validated !== previous.validated ? next : undefined;
 }
 
-function planDiscipline(student: Student, settings: Settings, status: string, rows: WorkbookIncident[]) {
-  if (!status && !rows.length) return undefined;
-  const state = DISCIPLINE_STATUSES.find(item => comparable(item) === comparable(status));
-  if (status && !state) throw new Error('Selecciona un Estado de disciplina de la lista.');
+function planDiscipline(student: Student, settings: Settings, state: ReturnType<typeof readDisciplineStatus>, rows: WorkbookIncident[]) {
+  if (!state && !rows.length) return undefined;
   const previous = student.discipline;
   const incidents: IncidentDraft[] = [...previous.incidents];
   if (state === 'Sin incidencias' && (incidents.length || rows.length)) {
     throw new Error('Hay incidencias en la ficha o en el Excel. Revisa el registro antes de marcar Sin incidencias.');
   }
   const seen = new Set<string>();
-  for (const { row, verified, ...incident } of rows) {
+  for (const { location, verified, ...incident } of rows) {
     const key = incidentKey(incident);
     const matches = incidents.flatMap((item, index) => incidentKey(item) === key ? [index] : []);
-    if (seen.has(key) || matches.length > 1) throw new Error(`INCIDENCIAS, fila ${row} · La incidencia está repetida. Revisa las filas y la ficha.`);
+    if (seen.has(key) || matches.length > 1) throw new Error(`La incidencia de ${location} está repetida. Revisa las filas y la ficha.`);
     seen.add(key);
     const index = matches[0];
     if (index === undefined) {
@@ -115,41 +153,28 @@ function planDiscipline(student: Student, settings: Settings, status: string, ro
   return changed || confirmed !== previous.confirmed ? { confirmed, incidents } : undefined;
 }
 
-export function planPerformanceImport(state: AppState, workbook: PerformanceWorkbookRows) {
+function planLegacyWorkbook(state: AppState, workbook: Extract<PerformanceWorkbookRows, { performance: PerformanceRow[] }>) {
   const errors: string[] = [];
   const changes: PerformanceChange[] = [];
   const incidentGroups = new Map<string, WorkbookIncident[]>();
+  const findStudent = matchStudents(state.students);
 
   for (const { number, values } of parsedRows('INCIDENCIAS', workbook.incidents, errors)) {
     if (!values.some(Boolean)) continue;
-    const [ref, category, rawDate, description, measure, evidence, verification] = values;
+    const [ref, ...fields] = values;
+    const location = `INCIDENCIAS, fila ${number}`;
     try {
       if (!referenceNumber(ref)) throw new Error('Escribe el N.° del alumno de la hoja DESEMPEÑO.');
-      const matches = state.settings.disciplineTypes.filter(type => comparable(type.name) === comparable(category));
-      const incident = { typeId: matches.length === 1 ? matches[0].id : '', date: excelDate(rawDate), description, measure, evidence, verified: verifiedValue(verification), row: number };
-      const missing = incidentRequiredFields(incident, state.settings.disciplineTypes);
-      if (missing.length) throw new Error(`Completa ${missing.join(', ')} con los datos de la incidencia y las categorías vigentes.`);
-      if ([description, measure, evidence].some(value => value.length > 2000)) throw new Error('La descripción, medida y evidencia admiten hasta 2 000 caracteres cada una.');
+      const incident = readIncident(fields, state.settings, location);
       const group = incidentGroups.get(ref) ?? [];
       group.push(incident);
       incidentGroups.set(ref, group);
-    } catch (error) { errors.push(`INCIDENCIAS, fila ${number} · ${(error as Error).message}`); }
+    } catch (error) { errors.push(`${location} · ${(error as Error).message}`); }
   }
 
   const performance = parsedRows('DESEMPEÑO', workbook.performance, errors);
   const countsByNumber = new Map<string, number>();
   for (const { values: [ref] } of performance) countsByNumber.set(ref, (countsByNumber.get(ref) ?? 0) + 1);
-  const studentsById = new Map(state.students.map(student => [student.id, student]));
-  const studentsByNameAndClass = new Map<string, Student[]>();
-  for (const student of state.students) {
-    const classroom = normalizeCohort(student.grade, student.section)?.label;
-    if (!classroom) continue;
-    const key = JSON.stringify([comparable(student.name), classroom]);
-    const matches = studentsByNameAndClass.get(key) ?? [];
-    matches.push(student);
-    studentsByNameAndClass.set(key, matches);
-  }
-
   const seenNumbers = new Set<string>();
   const seenStudents = new Set<string>();
   let unchanged = 0;
@@ -161,26 +186,77 @@ export function planPerformanceImport(state: AppState, workbook: PerformanceWork
     seenNumbers.add(ref);
     try {
       if (!referenceNumber(ref) || countsByNumber.get(ref) !== 1) throw new Error('Usa un N.° entero positivo y distinto para cada alumno.');
-      const classroom = normalizeCohort(grade, section)?.label;
-      if (!name || !classroom) throw new Error('Completa los apellidos y nombres, el grado y la sección del alumno.');
-      const matches = studentsByNameAndClass.get(JSON.stringify([comparable(name), classroom])) ?? [];
-      const student = id ? studentsById.get(id) : matches.length === 1 ? matches[0] : undefined;
-      if (!id && matches.length > 1) throw new Error('Hay alumnos con el mismo nombre y aula. Usa la plantilla descargada con los expedientes desde la aplicación.');
-      if (!student || !matches.includes(student)) throw new Error('El nombre y aula no corresponden a un expediente de este espacio. Revisa la fila o descarga la plantilla con alumnos.');
-      if (!isReportApproved(student)) throw new Error('Confirma la libreta de este alumno antes de importar el desempeño.');
+      const student = findStudent(name, grade, section, id);
       if (seenStudents.has(student.id)) throw new Error('Este alumno aparece en más de una fila de DESEMPEÑO.');
       seenStudents.add(student.id);
       const attendance = planAttendance(student, state.settings, fields, verification);
-      const discipline = planDiscipline(student, state.settings, status, rows);
+      const discipline = planDiscipline(student, state.settings, readDisciplineStatus(status), rows);
       if (attendance || discipline) changes.push({ student, attendance, discipline });
       else unchanged++;
     } catch (error) { errors.push(`DESEMPEÑO, fila ${number} · ${(error as Error).message}`); }
   }
   for (const [ref, rows] of incidentGroups) {
-    if (!seenNumbers.has(ref)) errors.push(`INCIDENCIAS, fila ${rows[0].row} · El N.° ${ref} no aparece en DESEMPEÑO.`);
+    if (!seenNumbers.has(ref)) errors.push(`${rows[0].location} · El N.° ${ref} no aparece en DESEMPEÑO.`);
   }
 
   return { changes, errors, unchanged };
+}
+
+export function planPerformanceImport(state: AppState, workbook: PerformanceWorkbookRows) {
+  if ('performance' in workbook) return planLegacyWorkbook(state, workbook);
+
+  const errors: string[] = [];
+  const changes = new Map<string, PerformanceChange>();
+  const findStudent = matchStudents(state.students);
+  const attendanceStudents = new Set<string>();
+  for (const { number, values } of parsedRows(ATTENDANCE_SHEET, workbook.attendance, errors)) {
+    const [name, grade, section, lective, exempted, attended, punctual, verification, id] = values;
+    const fields = [lective, exempted, attended, punctual];
+    if (!fields.some(Boolean) && !verification) continue;
+    try {
+      const student = findStudent(name, grade, section, id);
+      if (attendanceStudents.has(student.id)) throw new Error('Completa una sola fila de asistencia por alumno.');
+      attendanceStudents.add(student.id);
+      const attendance = planAttendance(student, state.settings, fields, verification);
+      if (attendance) changes.set(student.id, { student, attendance });
+    } catch (error) { errors.push(`${ATTENDANCE_SHEET}, fila ${number} · ${(error as Error).message}`); }
+  }
+
+  const disciplineGroups = new Map<string, {
+    student: Student;
+    status: ReturnType<typeof readDisciplineStatus>;
+    location: string;
+    incidents: WorkbookIncident[];
+  }>();
+  for (const { number, values } of parsedRows(DISCIPLINE_SHEET, workbook.discipline, errors)) {
+    const [name, grade, section, rawStatus, category, date, description, verification, measure, evidence, id] = values;
+    const fields = [category, date, description, measure, evidence, verification];
+    if (!rawStatus && !fields.some(Boolean)) continue;
+    const location = `${DISCIPLINE_SHEET}, fila ${number}`;
+    try {
+      const student = findStudent(name, grade, section, id);
+      const status = readDisciplineStatus(rawStatus);
+      const previous = disciplineGroups.get(student.id);
+      if (status && previous?.status && status !== previous.status) throw new Error('Usa el mismo estado de disciplina en las filas de este alumno.');
+      const incident = fields.some(Boolean) ? readIncident(fields, state.settings, location) : undefined;
+      const group = previous ?? { student, status: '', location, incidents: [] };
+      if (status && !group.status) {
+        group.status = status;
+        group.location = location;
+      }
+      if (incident) group.incidents.push(incident);
+      disciplineGroups.set(student.id, group);
+    } catch (error) { errors.push(`${location} · ${(error as Error).message}`); }
+  }
+  for (const [id, { student, status, incidents, location }] of disciplineGroups) {
+    try {
+      const discipline = planDiscipline(student, state.settings, status, incidents);
+      if (discipline) changes.set(id, { ...changes.get(id), student, discipline });
+    } catch (error) { errors.push(`${location} · ${(error as Error).message}`); }
+  }
+
+  const reviewed = new Set([...attendanceStudents, ...disciplineGroups.keys()]);
+  return { changes: [...changes.values()], errors, unchanged: reviewed.size - changes.size };
 }
 
 export function performancePreview(plan: ReturnType<typeof planPerformanceImport>, token: string): PerformanceImportPreview {
