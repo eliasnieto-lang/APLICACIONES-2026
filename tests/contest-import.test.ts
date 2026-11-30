@@ -1,7 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import ExcelJS from 'exceljs';
+import { zipSync } from 'fflate';
 import { createStudent, defaultSettings } from '../shared/defaults.js';
+import { prepareContestDriveArchive } from '../shared/contest-drive-archive.js';
 import { applyContestImport, previewContests } from '../shared/contest-import.js';
 import { readContestWorkbook, type ContestSource } from '../shared/contest-workbook.js';
 import type { AppState } from '../shared/types.js';
@@ -89,4 +91,27 @@ test('Lee los logros y deja pendientes los datos que la fuente no trae', async (
   assert.equal(record.reviewIdentity, true);
   assert.equal(final.event.scope, 'national');
   assert.equal(final.event.date, '');
+});
+
+test('El ZIP de Drive incorpora resultados de secundaria sin repetir premios de planillas duplicadas', async () => {
+  const book = new ExcelJS.Workbook();
+  const primary = book.addWorksheet('PRIMARIA');
+  const secondary = book.addWorksheet('SECUNDARIA');
+  for (const sheet of [primary, secondary]) {
+    sheet.getRow(3).values = ['N', 'Apellidos y nombres', 'Grado', 'Puesto', 'Sede', 'Aula', 'Mérito'];
+    const grade = sheet.name === 'PRIMARIA' ? '4 primaria' : '4 secundaria';
+    sheet.getRow(4).values = [1, 'MORENO PINTO SAMUEL ÁNGEL', grade, 'Primer puesto', '', '4 F'];
+  }
+  const bytes = new Uint8Array(await book.xlsx.writeBuffer());
+  const archive = zipSync({
+    'Resultados originales/II CONCURSO REGIONAL DE CONCOCIMIENTOS - SAN MIGUEL DE ARCANGEL.xlsx': bytes,
+    'Resultados originales/Otro registro/COLEGIO SAN MIGUEL DE ARCANGEL.xlsx': bytes,
+    'Resultados originales/COLEGIO VIRGEN DE LAS MERCEDESS.xlsx': bytes,
+  });
+  const rows = await readContestWorkbook(await prepareContestDriveArchive(new Blob([archive])));
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].result, '1.er puesto');
+  assert.equal(rows[0].section, 'F');
+  assert.equal(rows[0].reviewIdentity, false);
+  assert.match(rows[0].source, /COLEGIO SAN MIGUEL DE ARCANGEL\.xlsx/);
 });

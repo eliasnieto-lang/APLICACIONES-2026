@@ -28,6 +28,20 @@ export interface ContestSource {
 
 export const normalizeContestText = (value: string) => value.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim().replace(/\s+/g, ' ');
 
+export function buildContestWorkbook(results: ContestSource[]) {
+  const book = new ExcelJS.Workbook();
+  const log = book.addWorksheet('LOGROS');
+  const events = book.addWorksheet('CONCURSOS');
+  log.getRow(HEADER_ROW).values = RESULT_HEADERS;
+  events.getRow(HEADER_ROW).values = EVENT_HEADERS;
+  const calendar = new Map(results.map(row => [row.event.name, row.event]));
+  for (const event of calendar.values()) events.addRow([event.name, event.scope, event.date, event.source]);
+  for (const row of results) {
+    log.addRow([row.originalName, row.grade, row.section, row.event.name, row.result, row.source, row.note, row.reviewIdentity ? 'Sí' : '', row.reference]);
+  }
+  return book;
+}
+
 export async function readContestWorkbook(data: ArrayBuffer): Promise<ContestSource[]> {
   const book = new ExcelJS.Workbook();
   try { await book.xlsx.load(data); }

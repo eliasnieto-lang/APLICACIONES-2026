@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import { Upload } from 'lucide-react';
+import { prepareContestDriveArchive } from '../shared/contest-drive-archive';
 import type { ContestImportResult, ContestPreview } from '../shared/contest-import';
 import type { Dataset } from '../shared/types';
 
@@ -11,6 +12,7 @@ interface Props {
 
 export default function ContestImportPage({ dataset, closed, onRefresh }: Props) {
   const input = useRef<HTMLInputElement>(null);
+  const archiveInput = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<ContestPreview | null>(null);
   const [selections, setSelections] = useState(() => new Map<string, string>());
@@ -45,7 +47,15 @@ export default function ContestImportPage({ dataset, closed, onRefresh }: Props)
     setResult(null);
     setError('');
     setPending(true);
-    try { showReview(await submit<ContestPreview>(selected)); }
+    try {
+      let workbook = selected;
+      if (/\.zip$/i.test(selected.name)) {
+        const bytes = await prepareContestDriveArchive(selected);
+        workbook = new File([bytes], 'Logros de concursos 2026.xlsx', { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+        setFile(workbook);
+      }
+      showReview(await submit<ContestPreview>(workbook));
+    }
     catch (failure) { setError((failure as Error).message); }
     finally { setPending(false); }
   }
@@ -77,8 +87,15 @@ export default function ContestImportPage({ dataset, closed, onRefresh }: Props)
       <p>Relaciona los logros del Excel con las libretas confirmadas y guárdalos en Compromiso.</p>
     </div></div>
     <section className="card performance-import-card">
+      <p>Descarga la carpeta de concursos desde Drive. Puedes cargar el ZIP que genera Drive o el Excel consolidado.</p>
       <div className="button-row">
-        <button type="button" className="button primary" disabled={closed || pending} onClick={() => input.current?.click()}><Upload size={17} /> Cargar Excel de concursos</button>
+        <button type="button" className="button primary" disabled={closed || pending} onClick={() => archiveInput.current?.click()}><Upload size={17} /> Cargar ZIP de Drive</button>
+        <input type="file" accept=".zip" hidden ref={archiveInput} onChange={event => {
+          const selected = event.target.files?.[0];
+          event.target.value = '';
+          if (selected) void review(selected);
+        }} />
+        <button type="button" className="button secondary" disabled={closed || pending} onClick={() => input.current?.click()}><Upload size={17} /> Cargar Excel de concursos</button>
         <input type="file" accept=".xlsx" hidden ref={input} onChange={event => {
           const selected = event.target.files?.[0];
           event.target.value = '';
