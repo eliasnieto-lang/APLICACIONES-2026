@@ -85,7 +85,7 @@ try {
     $env:CIRCULOS_COLLABORATOR_PASSWORD = Read-Password $credentials.colaborador
 
     Write-Host 'Iniciando la aplicacion. La primera instalacion puede tardar varios minutos.'
-    Invoke-Compose up -d --build --wait --wait-timeout 180 circulos
+    Invoke-Compose up -d --no-deps --build --force-recreate --wait --wait-timeout 180 circulos
     try { Invoke-Compose exec -T red tailscale serve --bg --yes http://127.0.0.1:3001 }
     catch { throw 'Activa MagicDNS y HTTPS Certificates en https://login.tailscale.com/admin/dns y vuelve a ejecutar este archivo.' }
 
