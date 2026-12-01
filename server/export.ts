@@ -2,7 +2,7 @@ import ExcelJS from 'exceljs';
 import type { AppState } from '../shared/types.js';
 import { calculateStudent, rankStudents } from '../shared/calculations.js';
 import { ACTIVE_BIMESTERS, normalizeCohort } from '../shared/policy.js';
-import { CONTEST_SCOPE_OPTIONS } from '../shared/contests.js';
+import { CONTEST_SCOPE_OPTIONS, NO_CONTEST_PARTICIPATION_POINTS } from '../shared/contests.js';
 import { hasActiveGrades } from '../shared/academic-policy.js';
 import { getDimensionWeights, getEffectiveDimensionWeights, getBimesterWeights } from '../shared/evaluation-policy.js';
 
@@ -62,12 +62,12 @@ export async function buildWorkbook(state: AppState, filters: {grade?:string;sec
     ['Peso participación',state.settings.commitmentWeights.participation],['Peso familiar',state.settings.commitmentWeights.family],
     ['Regla No aplica',state.settings.naPolicy],['Regla No aplica aprobada',state.settings.naPolicyApproved?'Sí':'No'],
     ['Catálogo de áreas y competencias',JSON.stringify(state.settings.areas)],['Categorías y descuentos disciplinarios',JSON.stringify(state.settings.disciplineTypes)],
-    ['Participación institucional','CONCURSOS ACADÉMICOS'],['Puntajes por alcance',JSON.stringify(CONTEST_SCOPE_OPTIONS)],['Cálculo PI','Mayor puntaje entre concursos con datos completos. Local 40, regional 70 y nacional 100. El ranking requiere validación.'],['Datos obligatorios del concurso','Tipo de evento (alcance), fecha y ubicación/puesto. Los demás campos son opcionales.'],['Catálogo de convocatorias',JSON.stringify(state.settings.activityTypes)],['Catálogo familiar',JSON.stringify(state.settings.familyTypes)],
+    ['Participación institucional','CONCURSOS ACADÉMICOS'],['Puntajes por alcance',JSON.stringify(CONTEST_SCOPE_OPTIONS)],['Cálculo PI',`Mayor puntaje entre concursos con datos completos. ${CONTEST_SCOPE_OPTIONS.map(scope => `${scope.label} ${scope.points}`).join(' · ')}. El ranking requiere validación.`],['Datos obligatorios del concurso','Tipo de evento (alcance), fecha y ubicación/puesto. Los demás campos son opcionales.'],['Catálogo de convocatorias',JSON.stringify(state.settings.activityTypes)],['Catálogo familiar',JSON.stringify(state.settings.familyTypes)],
     ['Criterios comunes por cohorte',JSON.stringify(state.settings.cohortRecords??[])],
     ['Estudiantes incluidos',ranked.length],['Expedientes pendientes',students.length-ranked.length],
     ['Decisión institucional','Permanencia registrada manualmente: Pendiente, Permanece o No permanece. Los puntajes no asignan esta decisión automáticamente.'],
   ];
-  configRows.push(['Sin participación en concursos','La ausencia confirmada aporta 0 puntos en PI. Los registros de concursos con estado No cumplió, Justificado o No aplica aportan 0. El compromiso familiar conserva su ponderación.']);
+  configRows.push(['Sin participación en concursos',`La no participación confirmada vale ${NO_CONTEST_PARTICIPATION_POINTS} puntos en PI. Se aplica el mismo puntaje a los registros en estado No cumplió, Justificado o No aplica.`]);
   configRows.push(['Peso I bimestre',bimesterWeights.first],['Peso II bimestre',bimesterWeights.second],['Peso III bimestre',bimesterWeights.third],['Promedio por área',`${bimesterWeights.first} × promedio I + ${bimesterWeights.second} × promedio II + ${bimesterWeights.third} × promedio III; se convierte a puntos sobre 100 multiplicando por 25.`],['Progresión comparable','Para comparar I–II frente a III se usa la escala común C=1, B=2, A/AD=3 en cada celda. AD mantiene su valor real4 en el promedio y en el nivel actual de III; no genera por sí sola un incremento de progresión.'],['Fórmula P','25 × MIN(4; MAX(1; promedio real III + 0,50 × cambio comparable))'],['Política académica',state.settings.academicScoringPolicy??'weighted_bimesters_common_progression']);
   for (const row of configRows) config.addRow(row);
   for (const sheet of workbook.worksheets) {

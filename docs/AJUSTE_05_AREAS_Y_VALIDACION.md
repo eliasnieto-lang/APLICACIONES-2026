@@ -30,4 +30,4 @@ Un compromiso familiar o registro histórico se valida con actividad o nombre, f
 
 Un registro familiar nuevo creado expresamente se considera exigible de entrada, de modo que cumplir con los tres campos mínimos no requiera una cuarta acción para que se cuente. El operador conserva la opción de excluirlo; el estado No aplica mantiene su regla institucional. Los registros existentes no se crean ni se cambian automáticamente.
 
-Concursos académicos conservan su mínimo anterior (tipo/alcance, fecha y ubicación), su escala 40/70/100 y PI por mejor resultado. No se cambia esa ponderación ni la asistencia.
+Para validar un concurso se requiere el tipo de evento, la fecha y la ubicación o puesto. PI toma el mejor puntaje. [Escala vigente de PI](AJUSTE_09_SECCIONES_Y_SIN_CONCURSOS.md)

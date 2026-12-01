@@ -2,8 +2,10 @@ import type { Commitment } from './types';
 
 export const ACADEMIC_CONTEST_TYPE = 'academic_contest' as const;
 export const ACADEMIC_CONTEST_LABEL = 'CONCURSOS ACADÉMICOS';
+export const NO_CONTEST_PARTICIPATION_POINTS = 40;
+export const LOCAL_CONTEST_POINTS = 60;
 export const CONTEST_SCOPE_OPTIONS = [
-  { value: 'local', label: 'Local', points: 40 },
+  { value: 'local', label: 'Local', points: LOCAL_CONTEST_POINTS },
   { value: 'regional', label: 'Regional', points: 70 },
   { value: 'national', label: 'Nacional', points: 100 },
 ] as const;
@@ -32,5 +34,5 @@ export function contestPoints(record: Pick<Commitment, 'scope'>): number | null 
 
 export function contestParticipationPoints(record: Pick<Commitment, 'status' | 'scope'>): number | null {
   const absent = record.status === 'missed' || record.status === 'justified' || record.status === 'na';
-  return absent ? 0 : contestPoints(record);
+  return absent ? NO_CONTEST_PARTICIPATION_POINTS : contestPoints(record);
 }

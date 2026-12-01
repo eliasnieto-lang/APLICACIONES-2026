@@ -1,6 +1,6 @@
 import type { CohortRecord, Commitment, DimensionWeights, Settings, Student } from './types';
 import { ACTIVE_BIMESTERS, cohortKey, isReportApproved, normalizeCohort } from './policy';
-import { ACADEMIC_CONTEST_LABEL, contestParticipationPoints, contestRequiredFields, isAcademicContest } from './contests';
+import { ACADEMIC_CONTEST_LABEL, LOCAL_CONTEST_POINTS, NO_CONTEST_PARTICIPATION_POINTS, contestParticipationPoints, contestRequiredFields, isAcademicContest } from './contests';
 import { activeAreas, hasActiveGrades, omittedCompetencyIndexes } from './academic-policy';
 import { commitmentRequiredFields, incidentRequiredFields, isValidRecordDate } from './record-validation';
 import { DEFAULT_DIMENSION_WEIGHTS, getBimesterWeights, getDimensionWeights, getEffectiveDimensionWeights, isCommitmentEnabled } from './evaluation-policy';
@@ -114,7 +114,7 @@ function institutionalResult(records: Commitment[], pending: string[], templates
       pending.push('Participación institucional: revise la confirmación de no participación; existen registros de participación institucional.');
       return unresolved;
     }
-    return { value: 0, na: false, complete: true, validated: 1, expected: 1 };
+    return { value: NO_CONTEST_PARTICIPATION_POINTS, na: false, complete: true, validated: 1, expected: 1 };
   }
   if (!records.length) {
     pending.push('Registrar un concurso de participación institucional o confirmar que el estudiante no participó.');
@@ -123,18 +123,20 @@ function institutionalResult(records: Commitment[], pending: string[], templates
   const contests = records.filter(isAcademicContest);
   if (!contests.length) {
     const legacy = commitmentResult(records, 'Participación institucional', pending, templates);
-    if (!legacy.na && legacy.value !== 0) return legacy;
+    if (!legacy.complete) return legacy;
+    // Keep an existing participation above the score for confirmed absence.
+    if (legacy.value !== null && legacy.value > 0) return { ...legacy, value: Math.max(LOCAL_CONTEST_POINTS, legacy.value) };
     if (records.some(record => record.status === 'fulfilled')) {
       pending.push('Clasificar como concursos académicos las participaciones históricas cumplidas para asignarles puntaje.');
       return { ...legacy, value: null, na: false, complete: false };
     }
-    return { ...legacy, value: 0, na: false };
+    return { ...legacy, value: NO_CONTEST_PARTICIPATION_POINTS, na: false };
   }
 
   const historical = records.filter(record => !isAcademicContest(record));
   let complete = true;
   let validated = 0;
-  let bestParticipation = 0;
+  let bestParticipation: number = NO_CONTEST_PARTICIPATION_POINTS;
   for (const record of contests) {
     const missing = contestRequiredFields(record);
     const label = record.name.trim() || ACADEMIC_CONTEST_LABEL;
@@ -145,7 +147,7 @@ function institutionalResult(records: Commitment[], pending: string[], templates
     }
     if (record.validated) validated++;
     else pending.push(`Participación institucional: validar ${label}.`);
-    bestParticipation = Math.max(bestParticipation, contestParticipationPoints(record) ?? 0);
+    bestParticipation = Math.max(bestParticipation, contestParticipationPoints(record) ?? NO_CONTEST_PARTICIPATION_POINTS);
   }
   if (historical.length) {
     const legacy = commitmentResult(historical, 'Participación institucional', pending, templates.filter(template => historical.some(record => record.catalogId === template.id)));
@@ -153,7 +155,7 @@ function institutionalResult(records: Commitment[], pending: string[], templates
     return { value: null, na: false, complete: false, validated: validated + legacy.validated, expected: contests.length + legacy.expected };
   }
 
-  const value = complete || bestParticipation > 0 ? bestParticipation : null;
+  const value = complete || bestParticipation > NO_CONTEST_PARTICIPATION_POINTS ? bestParticipation : null;
   return { value, na: false, complete, validated, expected: contests.length };
 }
 

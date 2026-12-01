@@ -27,9 +27,9 @@ const complete = (config = settings()): Student => {
   return student;
 };
 
-test('La escala propuesta distingue concursos locales, regionales y nacionales sobre 100', () => {
+test('La escala distingue concursos locales, regionales y nacionales sobre 100', () => {
   assert.deepEqual(defaultSettings.activityTypes, ['CONCURSOS ACADÉMICOS']);
-  assert.deepEqual(CONTEST_SCOPE_OPTIONS.map(option => option.points), [40, 70, 100]);
+  assert.deepEqual(CONTEST_SCOPE_OPTIONS.map(option => option.points), [60, 70, 100]);
   const config = settings();
   for (const option of CONTEST_SCOPE_OPTIONS) {
     const student = complete(config);
@@ -50,7 +50,7 @@ test('Solo clasificación, fecha y ubicación son obligatorias para validar un c
   assert.deepEqual(contestRequiredFields(student.institutional[0]), []);
   const before = structuredClone(student);
   const result = calculateStudent(student, config);
-  assert.equal(result.participation, 40);
+  assert.equal(result.participation, 60);
   assert.equal(result.pc, 100);
   assert.equal(result.eligible, true);
   assert.ok(result.pending.every(message => !/falta evidencia|falta justificación|registro sin nombre/.test(message)));
@@ -87,7 +87,7 @@ test('PI usa el mejor concurso; añadir participaciones menores no reduce ni acu
   student.institutional.push(contest({ id: 'nacional', scope: 'national' }));
   assert.equal(calculateStudent(student, config).participation, 100);
   student.institutional = student.institutional.filter(record => record.scope === 'local');
-  assert.equal(calculateStudent(student, config).participation, 40);
+  assert.equal(calculateStudent(student, config).participation, 60);
 });
 
 test('El puntaje de concurso completo es provisional hasta validar los registros y el ámbito C', () => {
@@ -106,15 +106,15 @@ test('El puntaje de concurso completo es provisional hasta validar los registros
   assert.equal(result.eligible, false);
 });
 
-test('Incumplimientos explícitos puntúan cero y no ganan por tener mayor alcance', () => {
+test('La no participación registrada vale 40 puntos incluso en un concurso nacional', () => {
   const config = settings();
   const student = complete(config);
   student.institutional.push(contest({ id: 'nacional-incumplido', scope: 'national', status: 'missed' }));
-  assert.equal(calculateStudent(student, config).participation, 40);
+  assert.equal(calculateStudent(student, config).participation, 60);
   student.institutional = [student.institutional[1]];
   const result = calculateStudent(student, config);
-  assert.equal(result.participation, 0);
-  assert.equal(result.c, 30);
+  assert.equal(result.participation, 40);
+  assert.equal(result.c, 58);
   assert.equal(result.eligible, true);
 });
 
@@ -137,7 +137,7 @@ test('El ranking distingue la ausencia confirmada de la participación con el mi
   ];
   const ranked = rankStudents([absent, regional, withoutContests, local, national], config);
   assert.deepEqual(ranked.map(({ result, position }) => [result.participation, Math.round(result.c!), position]), [
-    [100, 100, 1], [70, 79, 2], [40, 58, 3], [0, 30, 4], [0, 30, 4],
+    [100, 100, 1], [70, 79, 2], [60, 72, 3], [40, 58, 4], [40, 58, 4],
   ]);
   assert.equal(calculateStudent(absent, config).participationNA, false);
 });
@@ -154,7 +154,9 @@ test('Un concurso sin completar conserva el puntaje provisional de otro concurso
   assert.equal(result.participation, 70);
   assert.equal(result.c, null);
   assert.equal(result.eligible, false);
-  student.institutional[1].date = '2027-06-12';
+  student.institutional = student.institutional.slice(1);
+  assert.equal(calculateStudent(student, config).participation, null);
+  student.institutional[0].date = '2027-06-12';
   assert.equal(calculateStudent(student, config).participation, 100);
 });
 
@@ -164,16 +166,16 @@ test('Un compromiso familiar conserva sus campos mínimos con evidencia y justif
   // Even a typed-looking entry in the family array follows family rules.
   student.family = [contest({ id: 'familia', name: 'Reunión familiar', required: true })];
   const result = calculateStudent(student, config);
-  assert.equal(result.participation, 40);
+  assert.equal(result.participation, 60);
   assert.equal(result.family, 100);
-  assert.equal(result.c, 58);
+  assert.equal(result.c, 72);
   assert.equal(result.pc, 100);
   assert.equal(result.eligible, true);
   student.family[0].name = '';
   assert.equal(calculateStudent(student, config).family, null);
 });
 
-test('Los registros históricos conservan la fórmula anterior sin convertirse por su nombre', () => {
+test('Los registros históricos con participación cumplen el mínimo local y conservan los puntajes superiores', () => {
   const config = settings();
   const student = complete(config);
   student.institutional = Array.from({ length: 5 }, (_, i) => legacy({ id: `anterior-${i}`, status: i < 4 ? 'fulfilled' : 'missed', justification: i < 4 ? '' : 'Incumplimiento documentado' }));
@@ -187,6 +189,8 @@ test('Los registros históricos conservan la fórmula anterior sin convertirse p
   student.institutional[0].evidence = '';
   assert.equal(calculateStudent(student, config).participation, 80);
   assert.equal(calculateStudent(student, config).eligible, true);
+  for (const record of student.institutional.slice(2)) record.status = 'missed';
+  assert.equal(calculateStudent(student, config).participation, 60, 'La participación histórica antes valorada en 40 ya no empata con la ausencia.');
 });
 
 test('Mezclar registros históricos y concursos nuevos requiere clasificar los históricos expresamente', () => {

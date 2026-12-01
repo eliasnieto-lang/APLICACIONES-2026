@@ -10,13 +10,13 @@ El único tipo de participación nuevo es **CONCURSOS ACADÉMICOS**. El control 
 
 | Alcance | Puntaje sobre 100 |
 | --- | ---: |
-| Local | 40 |
+| Local | 60 |
 | Regional | 70 |
 | Nacional | 100 |
 
 Para confirmar un registro solo son obligatorios el tipo de evento (con su alcance), una fecha válida y la ubicación o puesto. El nombre específico del concurso, observaciones, evidencia, representación del colegio y demás datos quedan opcionales. La interfaz no exige otra casilla para habilitar la validación.
 
-Participación institucional usa el mejor resultado registrado, sin sumar concursos de menor alcance para superar uno nacional. Un incumplimiento explícito puntúa cero; los estados justificado y No aplica conservan el tratamiento institucional. Los valores pueden verse provisionales antes de validar los registros, pero el ranking conserva sus requisitos de validación.
+Participación institucional usa el mejor resultado registrado. La no participación confirmada vale 40 puntos. Los valores pueden verse provisionales antes de validar los registros. El ranking exige revisar los concursos y confirmar Compromiso. [Regla para fichas sin concursos](AJUSTE_09_SECCIONES_Y_SIN_CONCURSOS.md)
 
 Los registros históricos se conservan. Cuando se mezclan registros antiguos sin clasificación con nuevos concursos, se pide clasificarlos expresamente antes de emitir PI y C definitivos. La corrección no convierte otros eventos antiguos en concursos ni inventa sus alcances. Los compromisos familiares conservan sus reglas de fecha y evidencia.
 

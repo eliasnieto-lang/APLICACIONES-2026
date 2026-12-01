@@ -1,5 +1,7 @@
 # Validación de la edición web
 
+Estas secciones documentan pruebas de distintas versiones. [Escala vigente de participación](AJUSTE_09_SECCIONES_Y_SIN_CONCURSOS.md)
+
 ## Bimestres 25/25/50 y progresión comparable
 
 La opción1 elegida por el usuario pondera **I25 %, II25 % y III50 %** en las medias de cada área, utilizadas una sola vez por G/R. La progresión compara C/B/A por celda, tomando AD como A únicamente para medir el cambio; el AD real conserva4 en el promedio y en el nivel actual del III. Los pesos generales50/25/25 y las demás reglas se conservan.
@@ -68,7 +70,7 @@ La aceptación terminó sin errores JavaScript, de consola ni solicitudes HTTP d
 
 ## Concursos académicos y notas escaneadas
 
-La versión vigente valida participación institucional con solo tipo de evento, fecha y ubicación/puesto. Ofrece únicamente concursos académicos locales (40), regionales (70) y nacionales (100); PI toma el mejor resultado. Los demás datos son opcionales.
+La versión probada exigía el tipo de evento, la fecha y la ubicación o puesto. Ofrece únicamente concursos académicos locales (40), regionales (70) y nacionales (100); PI toma el mejor resultado. Los demás datos son opcionales.
 
 Validación: `npm test` aprobó **141 pruebas**; construcción portátil y aceptación de navegador aprobadas. El navegador verificó PDF compactos genuinos con **45 notas de las áreas evaluables** y **78 notas de diez cursos**, lectura antes de confirmar, tablas de notas de solo lectura, los tres campos mínimos, cada omisión obligatoria, puntajes 40/70/100, reescaneo explícito y automático sin bucles, persistencia de asignaturas adicionales, protección de B/C y conservación del hash/identidad/aprobación del original. El ranking de prueba exportó A58,75, B95,50, C100 y total84,75. No hubo solicitudes HTTP durante las operaciones, errores de página ni errores de consola; se comprobaron cuatro descargas y reinicio del navegador.
 
