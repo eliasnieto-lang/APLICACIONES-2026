@@ -53,7 +53,7 @@ Producción sirve la aplicación y la API en el puerto **3001**. `PORT` cambia e
 
 La API conserva por compatibilidad la importación Excel/CSV de asistencia con las columnas `codigo,dias,eximidos,asistencias,puntuales`; `dias` son días lectivos brutos y `eximidos` se restan para obtener días exigibles. La asistencia se completa manualmente en la ficha; esta importación por código queda como compatibilidad de la API. Las filas erróneas se informan sin inventar datos.
 
-Si un estudiante no participó en ningún concurso, **No participó en concursos** confirma esa situación con **PI = 40**. La confirmación se guarda directamente en la ficha. Se puede deshacer; agregar un concurso retira esa confirmación. Los compromisos familiares y la validación final de C siguen siendo necesarios cuando C está incluida. Consulta [el ajuste de secciones y ausencia de participación](docs/AJUSTE_09_SECCIONES_Y_SIN_CONCURSOS.md).
+Si un estudiante no participó en ningún concurso, **No participó en concursos** confirma esa situación con **PI = 0**. El compromiso familiar aporta hasta 40 puntos a C. Con CF de 100, el total de Compromiso es 40. Se puede deshacer; agregar un concurso retira esa confirmación. Los compromisos familiares y la validación final de C siguen siendo necesarios cuando C está incluida. Consulta [el ajuste de secciones y ausencia de participación](docs/AJUSTE_09_SECCIONES_Y_SIN_CONCURSOS.md).
 
 ## Fórmulas y datos faltantes
 
@@ -61,7 +61,7 @@ El motor compartido está en [`shared/calculations.ts`](shared/calculations.ts),
 
 - `A = 0,40 G + 0,40 R + 0,20 P` inicialmente; sus pesos internos son configurables.
 - `B = 0,60 AP + 0,40 D` inicialmente. Una tardanza no se vuelve a descontar en disciplina.
-- `C = 0,70 PI + 0,30 CF` es una propuesta que requiere aprobación institucional.
+- Con participación en concursos, `C = 0,70 PI + 0,30 CF` es la propuesta que requiere aprobación institucional. Con ausencia confirmada, `C = 0,40 × CF`.
 - `TOTAL = 0,50 A + 0,25 B + 0,25 C` inicialmente. Los pesos se ajustan en Parámetros, suman 100 % y Académico tiene el mayor peso.
 - Cada ficha permite excluir Compromiso si no se mide: `TOTAL = (0,50 A + 0,25 B) / 0,75`, equivalente a 66,67 % Académico y 33,33 % Desempeño. No exige registros ni validación de C; sus datos existentes se conservan.
 

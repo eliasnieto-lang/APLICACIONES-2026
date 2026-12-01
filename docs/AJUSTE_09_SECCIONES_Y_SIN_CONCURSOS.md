@@ -8,11 +8,11 @@ Los expedientes y PDF cargados antes de esta corrección no se borran ni se camb
 
 ## No participó en concursos
 
-Cuando la ficha está vacía, **No participó en concursos** permite confirmar la ausencia de participación. La vista muestra **No participó en concursos · PI 40 puntos** y ofrece **Deshacer confirmación**.
+Cuando la ficha está vacía, **No participó en concursos** permite confirmar la ausencia de participación. La vista muestra **No participó en concursos · PI 0 puntos** y ofrece **Deshacer confirmación**.
 
-La ausencia confirmada vale **40 puntos en PI**. Un concurso con datos completos aporta **60 puntos si es local, 70 si es regional y 100 si es nacional**. Los registros en estado «No cumplió», «Justificado» o «No aplica» valen 40 puntos. Los expedientes históricos con participación cumplida en el cálculo anterior reciben como mínimo el puntaje local. El mejor puntaje disponible en PI es provisional hasta completar y revisar los registros. La regla institucional de «No aplica» se aplica al compromiso familiar.
+La ausencia confirmada vale **0 puntos en PI**. Los registros de concursos en estado «No cumplió», «Justificado» o «No aplica» también valen 0. Un concurso con datos completos aporta **60 puntos si es local, 70 si es regional y 100 si es nacional**. Los expedientes históricos con participación acreditada reciben como mínimo el puntaje local. El mejor puntaje disponible en PI es provisional hasta completar y revisar los registros.
 
-Con la ponderación 70/30 y un compromiso familiar de 100, el puntaje C es 58 sin participación y 72 con un concurso local. Con Compromiso incluido en la ficha, el ranking exige revisar los registros y validar finalmente el ámbito.
+Sin participación confirmada, **C = 0,40 × CF**. Un compromiso familiar de 100 da **40 puntos en Compromiso** y uno de 50 da 20 puntos. Con un concurso local, la ponderación 70/30 da 72 puntos cuando el compromiso familiar es 100. La evaluación familiar pendiente deja C pendiente. Si Compromiso se incluye en la ficha, el ranking exige revisar los registros y validar el ámbito.
 
 Deshacer devuelve la participación vacía a pendiente. Agregar un concurso retira la confirmación y recupera los requisitos normales de tipo, fecha y puesto. Ambas acciones invalidan la revisión final de C hasta confirmarla de nuevo. No se permite guardar simultáneamente la confirmación de ausencia y eventos registrados; no se eliminan concursos existentes automáticamente.
 

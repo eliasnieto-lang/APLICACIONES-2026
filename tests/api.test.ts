@@ -352,7 +352,7 @@ test('La revisión permite confirmar un aula manual cuando el PDF y su nombre no
   }finally{await h.close();}
 });
 
-test('No participar en concursos se confirma con PI 40 y conserva su revisión en respaldos',async()=>{
+test('Sin concursos y con familia completa, la ficha, el ranking y el respaldo reflejan C 40',async()=>{
   const h=await harness();try{
     let state=await readState(h);
     assert.equal((await h.request('/api/settings','PUT',{...state.settings,criteriaApproved:true})).status,200);
@@ -363,15 +363,23 @@ test('No participar en concursos se confirma con PI 40 y conserva su revisión e
     student.noContestParticipation=true;await save();
     state=await readState(h);
     let result=calculateStudent(student,state.settings);
-    assert.equal(result.participation,40);assert.equal(result.participationNA,false);
+    assert.equal(result.participation,0);assert.equal(result.participationNA,false);
     assert.equal(result.c,null,'La familia sigue pendiente aunque la ausencia de concursos esté confirmada.');
     assert.deepEqual(student.institutional,[],'No se inventa un concurso, fecha o puesto para registrar la ausencia.');
     assert(student.history.some(entry=>entry.field==='noContestParticipation'));
     student.attendance={required:200,exempted:0,attended:190,punctual:171,validated:false};student.discipline={confirmed:true,incidents:[]};
     student.family=[{id:'familia-sin-concurso',name:'Reunión de familias',date:'2026-10-20',required:true,status:'fulfilled',justification:'',evidence:'',validated:true}];await save();
     student.attendance.validated=true;student.validated.performance=true;student.validated.commitment=true;await save();
-    result=calculateStudent(student,state.settings);assert.equal(result.c,58);assert.equal(result.progress,100);assert.equal(result.eligible,true);
+    result=calculateStudent(student,state.settings);assert.equal(result.c,40);assert.equal(result.progress,100);assert.equal(result.eligible,true);
     assert.deepEqual(student.academic,originalGrades);assert.deepEqual(student.institutional,[]);
+    const exported=await h.request('/api/export');assert.equal(exported.status,200);
+    const book=new ExcelJS.Workbook();await book.xlsx.load(Buffer.from(await exported.arrayBuffer()) as never);
+    const detail=book.getWorksheet('DETALLE')!;
+    assert.equal(book.getWorksheet('RANKING')!.getCell('H2').value,40);
+    assert.equal(detail.getCell('N2').value,0);
+    assert.equal(detail.getCell('O2').value,100);
+    assert.equal(detail.getCell('U2').value,0);
+    assert.equal(detail.getCell('V2').value,.4);
     const legacy=structuredClone(student);delete legacy.noContestParticipation;
     const legacyResponse=await h.request(`/api/students/${student.id}`,'PUT',legacy);assert.equal(legacyResponse.status,200);student=await legacyResponse.json() as Student;
     assert.equal(student.noContestParticipation,true,'Un guardado antiguo no borra la confirmación explícita.');
@@ -386,7 +394,7 @@ test('No participar en concursos se confirma con PI 40 y conserva su revisión e
     student.noContestParticipation=false;student.institutional=[contest];await save();assert.equal(calculateStudent(student,state.settings).participation,60);
     assert.equal(student.validated.commitment,false,'Agregar un concurso restablece la revisión final.');
     assert.equal((await h.request('/api/restore','POST',backup)).status,200);student=(await readState(h)).students[0];
-    assert.equal(student.noContestParticipation,true);assert.equal(calculateStudent(student,state.settings).participation,40);assert.deepEqual(student.institutional,[]);
+    assert.equal(student.noContestParticipation,true);assert.equal(calculateStudent(student,state.settings).c,40);assert.deepEqual(student.institutional,[]);
     assert.deepEqual(Buffer.from(await(await h.request(`/api/pdfs/${pdf.id}/file`)).arrayBuffer()),bytes);
     // Reviewing the new formula is an approval action, not a change to the
     // evidence already reviewed in A, B and C.

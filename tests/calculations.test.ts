@@ -130,7 +130,7 @@ test('Cartilla: participación80 y familia90 produce C=83', () => {
   assert.equal(result.family, 90);
   assert.equal(result.c, 83);
 });
-test('Confirmar que no participó da PI 40 y conserva la revisión final de Compromiso', () => {
+test('Sin concursos y con CF 100, Compromiso vale 40 puntos', () => {
   const settings = approved(), student = complete(settings);
   student.institutional = [];
   student.noContestParticipation = true;
@@ -138,11 +138,11 @@ test('Confirmar que no participó da PI 40 y conserva la revisión final de Comp
   student.validated.commitment = false;
   const before = structuredClone(student);
   const provisional = calculateStudent(student, settings);
-  assert.equal(provisional.participation, 40);
+  assert.equal(provisional.participation, 0);
   assert.equal(provisional.participationNA, false);
   assert.equal(provisional.family, 100);
-  assert.equal(provisional.c, 58);
-  assert.equal(provisional.total, 74.375);
+  assert.equal(provisional.c, 40);
+  assert.equal(provisional.total, 69.875);
   assert.equal(provisional.pc, 100);
   assert.equal(provisional.progress, 100);
   assert.equal(provisional.commitmentComplete, true);
@@ -154,6 +154,12 @@ test('Confirmar que no participó da PI 40 y conserva la revisión final de Comp
   assert.equal(calculateStudent(student, settings).eligible, true);
   assert.equal(rankStudents([student], settings).length, 1);
   assert.deepEqual(student.institutional, []);
+  const custom = { ...settings, commitmentWeights: { participation: .5, family: .5 } };
+  assert.equal(calculateStudent(student, custom).c, 40);
+  student.family = records('Familia', 2, 1);
+  assert.equal(calculateStudent(student, custom).family, 50);
+  assert.equal(calculateStudent(student, custom).c, 20);
+  assert.equal(calculateStudent(student, settings).c, 20);
 });
 test('No participar exige confirmación expresa y deshacerla devuelve el apartado a pendiente', () => {
   const settings = approved(), student = complete(settings);
@@ -161,7 +167,7 @@ test('No participar exige confirmación expresa y deshacerla devuelve el apartad
   assert.equal(calculateStudent(student, settings).participation, null);
   assert.equal(calculateStudent(student, settings).total, null);
   student.noContestParticipation = true;
-  assert.equal(calculateStudent(student, settings).participation, 40);
+  assert.equal(calculateStudent(student, settings).participation, 0);
   student.noContestParticipation = false;
   const pending = calculateStudent(student, settings);
   assert.equal(pending.participation, null);
@@ -172,7 +178,7 @@ test('No participar exige confirmación expresa y deshacerla devuelve el apartad
 test('La no participación no permite omitir familia y se conserva al excluir Compromiso', () => {
   const settings = approved(), student = complete(settings);
   student.institutional = []; student.family = []; student.noContestParticipation = true;
-  assert.equal(calculateStudent(student, settings).participation, 40);
+  assert.equal(calculateStudent(student, settings).participation, 0);
   assert.equal(calculateStudent(student, settings).family, null);
   assert.equal(calculateStudent(student, settings).total, null);
   student.commitmentEnabled = false; student.validated.commitment = false;
@@ -564,21 +570,21 @@ test('La regla de No aplica del compromiso familiar requiere aprobación y conse
   student.institutional = [];
   student.noContestParticipation = true;
   result = calculateStudent(student, settings);
-  assert.equal(result.c, 40);
+  assert.equal(result.c, 0);
   assert.equal(result.eligible, true);
 });
-test('La ausencia histórica aporta PI 40 y requiere validar el registro', () => {
+test('La ausencia histórica aplica la escala familiar de Compromiso y requiere validar el registro', () => {
   const settings = approved(); settings.naPolicy = 'other_component'; settings.naPolicyApproved = true;
   const student = complete(settings); student.institutional = [];
   assert.equal(calculateStudent(student, settings).c, null);
   assert.equal(calculateStudent(student, settings).participationNA, false);
   student.institutional = [{ ...records('Acta de no aplicabilidad', 1, 1)[0], status: 'na', justification: '' }];
-  assert.equal(calculateStudent(student, settings).participation, 40);
-  assert.equal(calculateStudent(student, settings).c, 55);
+  assert.equal(calculateStudent(student, settings).participation, 0);
+  assert.equal(calculateStudent(student, settings).c, 36);
   assert.equal(calculateStudent(student, settings).eligible, true);
   student.institutional[0].validated = false;
   const result = calculateStudent(student, settings);
-  assert.equal(result.c, 55);
+  assert.equal(result.c, 36);
   assert.ok(result.pc < 100);
   assert.equal(result.eligible, false);
 });

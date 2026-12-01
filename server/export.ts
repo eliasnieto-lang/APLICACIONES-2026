@@ -4,7 +4,7 @@ import { calculateStudent, rankStudents } from '../shared/calculations.js';
 import { ACTIVE_BIMESTERS, normalizeCohort } from '../shared/policy.js';
 import { CONTEST_SCOPE_OPTIONS, NO_CONTEST_PARTICIPATION_POINTS } from '../shared/contests.js';
 import { hasActiveGrades } from '../shared/academic-policy.js';
-import { getDimensionWeights, getEffectiveDimensionWeights, getBimesterWeights } from '../shared/evaluation-policy.js';
+import { getDimensionWeights, getEffectiveDimensionWeights, getEffectiveCommitmentWeights, getBimesterWeights, NO_CONTEST_COMMITMENT_WEIGHTS } from '../shared/evaluation-policy.js';
 
 const circleLabel = (status: AppState['students'][number]['circleStatus']) => status === 'remains' ? 'Permanece' : status === 'does_not_remain' ? 'No permanece' : 'Pendiente';
 
@@ -26,10 +26,11 @@ export async function buildWorkbook(state: AppState, filters: {grade?:string;sec
   detail.addRow(['Código','Estudiante','G','R','P','Ciencias (1–4)','Letras (1–4)','Promedio I–II','Promedio III','Asistencia (%)','Puntualidad (%)','AP','Disciplina','Participación PI','Familia CF','Peso G','Peso R','Peso P','Peso AP','Peso D','Peso PI','Peso CF','Origen académico','Asistencia registrada','Incidencias verificadas','Participación registrada','Familia registrada','Historial de ajustes',...ACTIVE_BIMESTERS.map(period=>`Calificaciones ${period}`),'Puesto en concursos','Representación del colegio','Notas adicionales de la libreta','Compromiso incluido en promedio','Peso académico total','Peso desempeño total','Peso compromiso total','Permanencia en el círculo','No participó en concursos','Peso I bimestre','Peso II bimestre','Peso III bimestre','Promedio comparable I–II','III comparable','Cambio comparable']);
   for (const s of students) {
     const r=calculateStudent(s,state.settings);
+    const commitmentWeights=getEffectiveCommitmentWeights(state.settings,r.participation);
     const pdfs=state.pdfs.filter(p=>s.pdfIds.includes(p.id));
     detail.addRow([s.code,s.name,r.g,r.r,r.p,r.science,r.letters,r.s1,r.s2,r.attendance,r.punctuality,r.ap,r.discipline,r.participation,r.family,
       state.settings.academicWeights.general,state.settings.academicWeights.specialized,state.settings.academicWeights.progress,
-      state.settings.performanceWeights.attendance,state.settings.performanceWeights.discipline,state.settings.commitmentWeights.participation,state.settings.commitmentWeights.family,
+      state.settings.performanceWeights.attendance,state.settings.performanceWeights.discipline,commitmentWeights.participation,commitmentWeights.family,
       pdfs.length?pdfs.map(p=>`${p.name} | SHA-256 ${p.hash} | ${p.status}`).join('\n'):'Registro manual revisado',
       JSON.stringify(s.attendance),JSON.stringify(s.discipline),JSON.stringify(s.institutional),JSON.stringify(s.family),JSON.stringify(s.history),
       ...ACTIVE_BIMESTERS.map((_,period)=>JSON.stringify(s.academic.filter(hasActiveGrades).map(area=>({areaId:area.areaId,grades:area.grades.map(row=>row[period]??'')})))),
@@ -68,6 +69,7 @@ export async function buildWorkbook(state: AppState, filters: {grade?:string;sec
     ['Decisión institucional','Permanencia registrada manualmente: Pendiente, Permanece o No permanece. Los puntajes no asignan esta decisión automáticamente.'],
   ];
   configRows.push(['Sin participación en concursos',`La no participación confirmada vale ${NO_CONTEST_PARTICIPATION_POINTS} puntos en PI. Se aplica el mismo puntaje a los registros en estado No cumplió, Justificado o No aplica.`]);
+  configRows.push(['Compromiso sin participación',`C = ${NO_CONTEST_COMMITMENT_WEIGHTS.family * 100} % × CF. Un compromiso familiar de 100 aporta ${NO_CONTEST_COMMITMENT_WEIGHTS.family * 100} puntos al total de Compromiso.`]);
   configRows.push(['Peso I bimestre',bimesterWeights.first],['Peso II bimestre',bimesterWeights.second],['Peso III bimestre',bimesterWeights.third],['Promedio por área',`${bimesterWeights.first} × promedio I + ${bimesterWeights.second} × promedio II + ${bimesterWeights.third} × promedio III; se convierte a puntos sobre 100 multiplicando por 25.`],['Progresión comparable','Para comparar I–II frente a III se usa la escala común C=1, B=2, A/AD=3 en cada celda. AD mantiene su valor real4 en el promedio y en el nivel actual de III; no genera por sí sola un incremento de progresión.'],['Fórmula P','25 × MIN(4; MAX(1; promedio real III + 0,50 × cambio comparable))'],['Política académica',state.settings.academicScoringPolicy??'weighted_bimesters_common_progression']);
   for (const row of configRows) config.addRow(row);
   for (const sheet of workbook.worksheets) {

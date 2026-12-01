@@ -2,7 +2,7 @@ import type { Commitment } from './types';
 
 export const ACADEMIC_CONTEST_TYPE = 'academic_contest' as const;
 export const ACADEMIC_CONTEST_LABEL = 'CONCURSOS ACADÉMICOS';
-export const NO_CONTEST_PARTICIPATION_POINTS = 40;
+export const NO_CONTEST_PARTICIPATION_POINTS = 0;
 export const LOCAL_CONTEST_POINTS = 60;
 export const CONTEST_SCOPE_OPTIONS = [
   { value: 'local', label: 'Local', points: LOCAL_CONTEST_POINTS },

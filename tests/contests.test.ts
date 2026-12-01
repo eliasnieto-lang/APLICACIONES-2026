@@ -106,15 +106,15 @@ test('El puntaje de concurso completo es provisional hasta validar los registros
   assert.equal(result.eligible, false);
 });
 
-test('La no participación registrada vale 40 puntos incluso en un concurso nacional', () => {
+test('La ausencia en un concurso nacional aporta cero a PI y deja C en 40 con familia completa', () => {
   const config = settings();
   const student = complete(config);
   student.institutional.push(contest({ id: 'nacional-incumplido', scope: 'national', status: 'missed' }));
   assert.equal(calculateStudent(student, config).participation, 60);
   student.institutional = [student.institutional[1]];
   const result = calculateStudent(student, config);
-  assert.equal(result.participation, 40);
-  assert.equal(result.c, 58);
+  assert.equal(result.participation, 0);
+  assert.equal(result.c, 40);
   assert.equal(result.eligible, true);
 });
 
@@ -137,7 +137,7 @@ test('El ranking distingue la ausencia confirmada de la participación con el mi
   ];
   const ranked = rankStudents([absent, regional, withoutContests, local, national], config);
   assert.deepEqual(ranked.map(({ result, position }) => [result.participation, Math.round(result.c!), position]), [
-    [100, 100, 1], [70, 79, 2], [60, 72, 3], [40, 58, 4], [40, 58, 4],
+    [100, 100, 1], [70, 79, 2], [60, 72, 3], [0, 40, 4], [0, 40, 4],
   ]);
   assert.equal(calculateStudent(absent, config).participationNA, false);
 });
@@ -190,7 +190,7 @@ test('Los registros históricos con participación cumplen el mínimo local y co
   assert.equal(calculateStudent(student, config).participation, 80);
   assert.equal(calculateStudent(student, config).eligible, true);
   for (const record of student.institutional.slice(2)) record.status = 'missed';
-  assert.equal(calculateStudent(student, config).participation, 60, 'La participación histórica antes valorada en 40 ya no empata con la ausencia.');
+  assert.equal(calculateStudent(student, config).participation, 60, 'La participación histórica conserva el mínimo del concurso local.');
 });
 
 test('Mezclar registros históricos y concursos nuevos requiere clasificar los históricos expresamente', () => {

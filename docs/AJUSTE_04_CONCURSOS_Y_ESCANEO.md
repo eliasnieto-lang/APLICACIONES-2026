@@ -16,7 +16,7 @@ El único tipo de participación nuevo es **CONCURSOS ACADÉMICOS**. El control 
 
 Para confirmar un registro solo son obligatorios el tipo de evento (con su alcance), una fecha válida y la ubicación o puesto. El nombre específico del concurso, observaciones, evidencia, representación del colegio y demás datos quedan opcionales. La interfaz no exige otra casilla para habilitar la validación.
 
-Participación institucional usa el mejor resultado registrado. La no participación confirmada vale 40 puntos. Los valores pueden verse provisionales antes de validar los registros. El ranking exige revisar los concursos y confirmar Compromiso. [Regla para fichas sin concursos](AJUSTE_09_SECCIONES_Y_SIN_CONCURSOS.md)
+Participación institucional usa el mejor resultado registrado. La ausencia confirmada vale 0 en PI y el compromiso familiar aporta hasta 40 puntos a C. Los valores pueden verse provisionales antes de validar los registros. El ranking exige revisar los concursos y confirmar Compromiso. [Regla para fichas sin concursos](AJUSTE_09_SECCIONES_Y_SIN_CONCURSOS.md)
 
 Los registros históricos se conservan. Cuando se mezclan registros antiguos sin clasificación con nuevos concursos, se pide clasificarlos expresamente antes de emitir PI y C definitivos. La corrección no convierte otros eventos antiguos en concursos ni inventa sus alcances. Los compromisos familiares conservan sus reglas de fecha y evidencia.
 

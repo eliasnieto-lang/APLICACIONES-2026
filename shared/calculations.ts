@@ -3,7 +3,7 @@ import { ACTIVE_BIMESTERS, cohortKey, isReportApproved, normalizeCohort } from '
 import { ACADEMIC_CONTEST_LABEL, LOCAL_CONTEST_POINTS, NO_CONTEST_PARTICIPATION_POINTS, contestParticipationPoints, contestRequiredFields, isAcademicContest } from './contests';
 import { activeAreas, hasActiveGrades, omittedCompetencyIndexes } from './academic-policy';
 import { commitmentRequiredFields, incidentRequiredFields, isValidRecordDate } from './record-validation';
-import { DEFAULT_DIMENSION_WEIGHTS, getBimesterWeights, getDimensionWeights, getEffectiveDimensionWeights, isCommitmentEnabled } from './evaluation-policy';
+import { DEFAULT_DIMENSION_WEIGHTS, getBimesterWeights, getDimensionWeights, getEffectiveCommitmentWeights, getEffectiveDimensionWeights, isCommitmentEnabled } from './evaluation-policy';
 export { DEFAULT_BIMESTER_WEIGHTS, DEFAULT_DIMENSION_WEIGHTS, getBimesterWeights, getDimensionWeights, getEffectiveDimensionWeights, isCommitmentEnabled } from './evaluation-policy';
 
 export interface StudentResult {
@@ -290,7 +290,10 @@ export function calculateStudent(student: Student, settings: Settings): StudentR
   const excludedCommitment = { value: null, na: false, complete: false, validated: 0, expected: 0 };
   const pi = commitmentExcluded ? excludedCommitment : institutionalResult(student.institutional, pending, cohortRecords.filter(record => record.kind === 'institutional' && student.institutional.some(input => input.catalogId === record.id)), student.noContestParticipation === true);
   const cf = commitmentExcluded ? excludedCommitment : commitmentResult(student.family, 'Compromiso familiar', pending, cohortRecords.filter(record => record.kind === 'family' && student.family.some(input => input.catalogId === record.id)));
-  let c: number | null = pi.complete && pi.value !== null && cf.value !== null ? settings.commitmentWeights.participation * pi.value + settings.commitmentWeights.family * cf.value : null;
+  const commitmentWeights = getEffectiveCommitmentWeights(settings, pi.value);
+  let c: number | null = pi.complete && pi.value !== null && cf.value !== null
+    ? commitmentWeights.participation * pi.value + commitmentWeights.family * cf.value
+    : null;
   if (cf.na && pi.complete) {
     if (settings.naPolicy === 'other_component' && settings.naPolicyApproved) c = pi.value;
     else pending.push('Resolver y aprobar la regla de No aplica de Compromiso familiar antes de calcular C.');
