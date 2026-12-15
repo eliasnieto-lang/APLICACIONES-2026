@@ -22,7 +22,18 @@ for(const state of ['remains','pending']){
 child.circleStatus='does_not_remain';
 async function verify(){
  const result=calculateStudent(child,settings);
- const report=familyReport(child,settings,result);
+ const peers = [0,1,2,3,4].map(i=>{
+    const s=structuredClone(child);
+    s.id='student'+i;
+    s.code='peer'+i;
+    s.name='PRIVADO'+i;
+    s.academic.forEach(a=>a.grades.forEach(row=>row[2]=i<3?'AD':'B'));
+    return s;
+  });
+  const other=structuredClone(peers[0]);
+  other.section='Z'; other.id='OTRA'; other.name='PRIVADO OTRA SECCION';
+  peers.push(other);
+  const report=familyReport(child,settings,result,[...peers,child]);
  const pdf=await getDocument({data:new Uint8Array(await report.arrayBuffer()),isEvalSupported:false}).promise;
  let all='';
  for(let i=1;i<=pdf.numPages;i++){
@@ -40,6 +51,12 @@ async function verify(){
  return all;
 }
 const full=await verify();
+assert(full.includes('evaluación anual 2026') && full.includes('inicio de 2027'));
+assert(full.includes('87.50') || full.includes('87,50'));
+assert(!full.includes('PRIVADO'));
+assert(full.includes('por debajo'));
+assert(full.includes('6 expedientes') && full.includes('3 estudiantes'));
+assert(full.includes('III bim.'));
 for(const label of ['Inasistencias: 8','Tardanzas: 19','Acuerdo formativo','2.º lugar','Certamen','Reunión'])assert(full.includes(label),label);
 child.noContestParticipation=true;
 child.institutional=[];

@@ -32,7 +32,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: '406622e5b04dde4cb9963b2b3bc5c39f56690175'
+          ref: '0213544b0e6a54d133ad3d22d1d4bf6d8a3cf7df'
       - uses: actions/download-artifact@v4
         with:
           name: web-informe
@@ -41,5 +41,5 @@ jobs:
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git add index.html
-          git commit -m 'Incorporar informe anual en PDF para las familias' -m 'Fuente: c619925a51d88a940615de563f9c6e2227aff815'
+          git commit -m 'Publicar informe de evaluación 2026 y continuidad 2027 con comparación por aula' -m 'Fuente: 004c5ad43e4b43266156bbce75a776954df43ab1'
           git push origin HEAD:refs/heads/edicion-web-informe-2027
