@@ -1,3 +1,4 @@
+import { downloadFamilyReport } from './familyReport';
 import { documentUrl } from './runtime';
 import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, BookOpen, Check, CheckCircle2, ChevronDown, Clock3, FileText, History, Info, LoaderCircle, Plus, Save, ShieldCheck, Trash2, Users } from 'lucide-react';
@@ -53,6 +54,7 @@ export default function StudentDetail({ student, settings, pdfs, onSave, onBack,
   const [draft, setDraft] = useState<Student>(() => structuredClone(student));
   const [tab, setTab] = useState<Tab>('academic');
   const [status, setStatus] = useState<SaveStatus>('saved');
+  const [reportError, setReportError] = useState('');
   const [saveError, setSaveError] = useState('');
   const [rescanning, setRescanning] = useState(false);
   const [rescanError, setRescanError] = useState('');
@@ -352,7 +354,26 @@ export default function StudentDetail({ student, settings, pdfs, onSave, onBack,
     {saveError && <div className="alert error" role="alert"><Info size={18} /><span>{saveError}</span></div>}
     <button className="button ghost detail-profile-toggle" onClick={() => setShowProfile(value => !value)}>Datos del estudiante <ChevronDown size={16} /></button>
     {showProfile && <section className="card"><div className="form-grid"><label className="field"><span>Apellidos y nombres</span><input value={draft.name} readOnly /></label><label className="field"><span>Aula</span><select value={cohort?.label ?? ''} disabled><option value="">Pendiente de confirmar</option>{ALLOWED_COHORTS.map(item => <option key={item.label} value={item.label}>{item.label}</option>)}</select></label></div><p className="muted">Los apellidos y nombres se reconocen desde el archivo PDF. Puedes corregirlos al revisar la libreta.</p><button className="button ghost" onClick={reviewReport}>Revisar libreta original <ArrowRight size={16} /></button></section>}
-    <section className="card evaluation-options"><div><h2>Evaluación y permanencia</h2><p className="muted">Configura las dimensiones que se miden y registra la decisión del círculo.</p></div><div className="form-grid"><label className="checkbox-label"><input type="checkbox" checked={commitmentEnabled} disabled={readOnly || !reportApproved} onChange={e => { const checked = e.target.checked; void confirmChange(next => { next.commitmentEnabled = checked; }); }} /> Incluir Compromiso en el promedio</label><label className="field"><span>Permanencia en el círculo</span><select aria-label="Permanencia en el círculo" value={draft.circleStatus ?? 'pending'} disabled={readOnly} onChange={e => { const value = e.target.value as NonNullable<Student['circleStatus']>; void confirmChange(next => { next.circleStatus = value; }); }}><option value="pending">Pendiente</option><option value="remains">Permanece</option><option value="does_not_remain">No permanece</option></select><small>Decisión manual; el puntaje no la asigna automáticamente.</small></label></div><p className="muted">{totalFormula}. {commitmentEnabled ? 'Se requieren las tres dimensiones.' : 'Solo se requieren Académico y Desempeño; no se exige llenar Compromiso.'}</p></section>
+    <section className="card evaluation-options"><div><h2>Evaluación y permanencia</h2><p className="muted">Configura las dimensiones que se miden y registra la decisión del círculo.</p></div><div className="form-grid"><label className="checkbox-label"><input type="checkbox" checked={commitmentEnabled} disabled={readOnly || !reportApproved} onChange={e => { const checked = e.target.checked; void confirmChange(next => { next.commitmentEnabled = checked; }); }} /> Incluir Compromiso en el promedio</label><label className="field"><span>Permanencia en el círculo</span><select aria-label="Permanencia en el círculo" value={draft.circleStatus ?? 'pending'} disabled={readOnly} onChange={e => { const value = e.target.value as NonNullable<Student['circleStatus']>; void confirmChange(next => { next.circleStatus = value; }); }}><option value="pending">Pendiente</option><option value="remains">Permanece</option><option value="does_not_remain">No permanece</option></select><small>Decisión manual; el puntaje no la asigna automáticamente.</small></label></div><p className="muted">{totalFormula}. {commitmentEnabled ? 'Se requieren las tres dimensiones.' : 'Solo se requieren Académico y Desempeño; no se exige llenar Compromiso.'}</p>
+    {draft.circleStatus === 'does_not_remain' && (
+      <div style={{ marginTop: 12 }}>
+        <button type="button" className="button primary" disabled={status !== 'saved' || !reportApproved || preparingDelete}
+          onClick={() => {
+            try {
+              downloadFamilyReport(draft, settings, result);
+              setReportError('');
+            } catch {
+              setReportError('No se pudo generar el PDF. Revisa los datos de la ficha e inténtalo de nuevo.');
+            }
+          }}>
+          <FileText size={17} /> Descargar informe para la familia (PDF)
+        </button>
+        {!reportApproved && <p className="muted">Confirma primero la identidad y la libreta del estudiante.</p>}
+        {reportApproved && !result.eligible && <p className="muted">El informe se marcará como provisional porque hay datos o validaciones pendientes.</p>}
+        {reportError && <p role="alert">{reportError}</p>}
+      </div>
+    )}
+    </section>
     <div className="detail-layout">
       <main className="detail-main">
         {isReportApproved(draft) && !approvedPdf && <div className="alert error" role="alert"><FileText size={18} /><span>No está disponible la libreta PDF aprobada de este estudiante. Revisa los documentos originales y vuelve a vincular o confirmar la libreta para escanear sus notas.</span></div>}
