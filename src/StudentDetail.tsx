@@ -14,6 +14,7 @@ import { getBimesterWeights, getEffectiveCommitmentWeights, NO_CONTEST_COMMITMEN
 
 interface Props {
   student: Student;
+  students: Student[];
   settings: Settings;
   pdfs: PdfRecord[];
   onSave: (student: Student) => Promise<Student>;
@@ -50,7 +51,7 @@ function GradeTable({ definition, grades, omitted = [], weights = getBimesterWei
   return <div className="table-wrap"><table className="academic-table"><thead><tr><th>Competencia</th>{ACTIVE_BIMESTERS.map((b, index) => <th key={b}>{b} bim.<small className="muted block">{percentages[index]} %</small></th>)}</tr></thead><tbody>{definition.competencies.map((competency, row) => <tr key={row}><td>{competency}{omitted.includes(row) && <small className="muted block">No se evalúa en esta aula</small>}</td>{ACTIVE_BIMESTERS.map((b, col) => <td key={b}><span className={`grade-select grade-${grades[row]?.[col] || 'empty'}`} aria-label={`${definition.name}, ${competency}, bimestre ${b}: ${grades[row]?.[col] || (omitted.includes(row) ? 'no se evalúa en esta aula' : 'pendiente de lectura')}`}>{grades[row]?.[col] || '—'}</span></td>)}</tr>)}</tbody></table></div>;
 }
 
-export default function StudentDetail({ student, settings, pdfs, onSave, onBack, onReview, onRescan, onRequestDelete, onSaving, deleteDisabled = false, readOnly: evaluationReadOnly, onNext, dataset = 'real' }: Props) {
+export default function StudentDetail({ student, students, settings, pdfs, onSave, onBack, onReview, onRescan, onRequestDelete, onSaving, deleteDisabled = false, readOnly: evaluationReadOnly, onNext, dataset = 'real' }: Props) {
   const [draft, setDraft] = useState<Student>(() => structuredClone(student));
   const [tab, setTab] = useState<Tab>('academic');
   const [status, setStatus] = useState<SaveStatus>('saved');
@@ -360,7 +361,7 @@ export default function StudentDetail({ student, settings, pdfs, onSave, onBack,
         <button type="button" className="button primary" disabled={status !== 'saved' || !reportApproved || preparingDelete}
           onClick={() => {
             try {
-              downloadFamilyReport(draft, settings, result);
+              downloadFamilyReport(draft, settings, result, students);
               setReportError('');
             } catch {
               setReportError('No se pudo generar el PDF. Revisa los datos de la ficha e inténtalo de nuevo.');

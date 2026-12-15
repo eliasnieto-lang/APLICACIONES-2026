@@ -16,6 +16,7 @@ export interface StudentResult {
   pa: number; pb: number; pc: number; progress: number;
   academicComplete: boolean; performanceComplete: boolean; commitmentComplete: boolean;
   commitmentExcluded: boolean;
+  bimestersByArea?: Record<string, (number | null)[]>;
   eligible: boolean; status: string; pending: string[]; areaAverages: Record<string, number | null>;
 }
 export interface RankedStudent { student: Student; result: StudentResult; position: number; cohort: string }
@@ -318,7 +319,7 @@ export function calculateStudent(student: Student, settings: Settings): StudentR
   const untouchedCommitments = commitmentExcluded || [...student.institutional, ...student.family].every(record => record.status === 'pending' && !record.validated && !record.justification && !record.evidence);
   const noData = enteredGrades === 0 && attendanceFields.every(v => v === null) && !student.discipline.confirmed && !student.discipline.incidents.length && untouchedCommitments;
   const status = eligible ? 'VALIDADO' : noData ? 'SIN INICIAR' : configErrors.length || attendanceInvalid ? 'CON OBSERVACIONES' : total !== null && progress === 100 ? 'COMPLETO SIN VALIDAR' : 'EN PROCESO';
-  return { a, b, c, total, g, r, p, science, letters, s1, s2, delta, progressionS1, progressionS2, attendance, punctuality, ap, discipline, participation: pi.value, family: cf.value, participationNA: pi.na, familyNA: cf.na, pa, pb, pc, progress, academicComplete, performanceComplete, commitmentComplete, commitmentExcluded, eligible, status, pending, areaAverages };
+  return { a, b, c, total, g, r, p, science, letters, s1, s2, delta, progressionS1, progressionS2, attendance, punctuality, ap, discipline, participation: pi.value, family: cf.value, participationNA: pi.na, familyNA: cf.na, pa, pb, pc, progress, academicComplete, performanceComplete, commitmentComplete, commitmentExcluded, eligible, status, pending, areaAverages, bimestersByArea };
 }
 
 /** Competition ranking inside each comparable grade/section; ties use displayed precision. */
